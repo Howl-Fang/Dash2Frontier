@@ -34,10 +34,14 @@ const playerPublic = (player, index) =>
     : null;
 
 export class RoomManager {
-  constructor(io, config = CONFIG) {
+  constructor(io, config = CONFIG, services = {}) {
     this.io = io;
     this.config = { ...CONFIG, ...config };
     this.rooms = new Map();
+    // Optional hook: called with (username, matchSummary) when a match ends, so
+    // signed-in players accumulate statistics without trusting the client.
+    this.recordMatch =
+      typeof services?.recordMatch === 'function' ? services.recordMatch : null;
   }
 
   getRoomCount() {
@@ -54,11 +58,14 @@ export class RoomManager {
 
     const code = this.#newCode();
     const token = randomUUID();
-    const name = cleanName(rawName);
+    const account = this.#accountFor(socket);
+    const name = cleanName(account?.name || rawName);
     const player = {
       index: 0,
       token,
       name,
+      // Username of the signed-in account, or null for a guest seat.
+      account: account?.username ?? null,
       socketId: socket.id,
       connected: true,
     };
@@ -107,7 +114,8 @@ export class RoomManager {
     const player = {
       index: seat,
       token: randomUUID(),
-      name: cleanName(rawName),
+      name: cleanName(this.#accountFor(socket)?.name || rawName),
+      account: this.#accountFor(socket)?.username ?? null,
       socketId: socket.id,
       connected: true,
     };
@@ -141,6 +149,11 @@ export class RoomManager {
     }
 
     const player = room.players[seat];
+    const account = this.#accountFor(socket);
+    if (account?.username) {
+      player.account = account.username;
+      player.name = cleanName(account.name);
+    }
     if (player.socketId && player.socketId !== socket.id) {
       const previousSocket = this.io.sockets.sockets.get(player.socketId);
       // Replace the stale connection before disconnecting it, so its close
@@ -335,6 +348,38 @@ export class RoomManager {
     socket.data.seat = player.index;
   }
 
+  /** The signed-in account behind a socket, captured during the handshake. */
+  #accountFor(socket) {
+    const account = socket.data?.account;
+    if (!account || typeof account.username !== 'string') return null;
+    return account;
+  }
+
+  /**
+   * Persist the finished match for every seat that belongs to an account.
+   * Guests are simply skipped; the match itself is unaffected.
+   */
+  #recordResult(room) {
+    if (!this.recordMatch || !room.result) return;
+    const result = room.result;
+    for (const player of room.players) {
+      if (!player?.account) continue;
+      const row = result.players?.find((entry) => entry.index === player.index);
+      try {
+        this.recordMatch(player.account, {
+          won: result.winner === player.index,
+          draw: result.winner === 'draw',
+          reason: result.reason,
+          elapsedMs: result.elapsedMs,
+          stats: row?.stats ?? null,
+          progress: row?.progress ?? 0,
+        });
+      } catch (error) {
+        console.error('could not record match stats', error);
+      }
+    }
+  }
+
   #roomForSocket(socket) {
     const code = socket.data?.roomCode;
     if (!code) return null;
@@ -416,6 +461,7 @@ export class RoomManager {
       room.resultEmitted = true;
       room.result = room.game.getResult();
       this.io.to(room.code).emit('game:over', room.result);
+      this.#recordResult(room);
       if (room.loop) {
         clearInterval(room.loop);
         room.loop = null;
