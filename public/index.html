@@ -102,6 +102,128 @@
               <span id="connection-status" class="status-chip">Online</span>
             </div>
 
+            <div id="account-signed-in" class="account-card hidden">
+              <span id="account-avatar" class="account-avatar" aria-hidden="true">MI</span>
+              <div class="account-identity">
+                <strong id="account-name">MINER</strong>
+                <span id="account-username" class="account-handle">@miner</span>
+                <span id="account-stats" class="account-stats">No matches played yet</span>
+              </div>
+              <button id="signout-button" class="btn btn-ghost btn-small" type="button">
+                Sign out
+              </button>
+            </div>
+            <p id="account-flash" class="form-message" role="status"></p>
+
+            <div id="account-signed-out" class="account-guest-block">
+              <div class="auth-tabs" role="tablist" aria-label="Account">
+                <button
+                  id="auth-tab-signin"
+                  class="auth-tab is-active"
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  aria-controls="signin-form"
+                >
+                  Sign in
+                </button>
+                <button
+                  id="auth-tab-register"
+                  class="auth-tab"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="register-form"
+                >
+                  Register
+                </button>
+              </div>
+
+              <form id="signin-form" class="auth-form" novalidate>
+                <label class="field">
+                  <span class="field-label">Username</span>
+                  <input
+                    id="signin-username"
+                    type="text"
+                    maxlength="16"
+                    autocomplete="username"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="miner_name"
+                  />
+                </label>
+                <label class="field">
+                  <span class="field-label">Password</span>
+                  <input
+                    id="signin-password"
+                    type="password"
+                    maxlength="64"
+                    autocomplete="current-password"
+                    placeholder="••••••"
+                  />
+                </label>
+                <button id="signin-button" class="btn btn-secondary" type="submit">
+                  Sign in
+                </button>
+                <p id="signin-message" class="form-message" role="alert"></p>
+              </form>
+
+              <form id="register-form" class="auth-form hidden" novalidate>
+                <label class="field">
+                  <span class="field-label">Username · 3–16 letters, numbers, _</span>
+                  <input
+                    id="register-username"
+                    type="text"
+                    maxlength="16"
+                    autocomplete="username"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="miner_name"
+                  />
+                </label>
+                <label class="field">
+                  <span class="field-label">Call sign shown in the mine</span>
+                  <input
+                    id="register-name"
+                    type="text"
+                    maxlength="20"
+                    autocomplete="nickname"
+                    spellcheck="false"
+                    placeholder="MINER 01"
+                  />
+                </label>
+                <label class="field">
+                  <span class="field-label">Password · min 6 characters</span>
+                  <input
+                    id="register-password"
+                    type="password"
+                    maxlength="64"
+                    autocomplete="new-password"
+                    placeholder="••••••"
+                  />
+                </label>
+                <label class="field">
+                  <span class="field-label">Confirm password</span>
+                  <input
+                    id="register-confirm"
+                    type="password"
+                    maxlength="64"
+                    autocomplete="new-password"
+                    placeholder="••••••"
+                  />
+                </label>
+                <button id="register-button" class="btn btn-secondary" type="submit">
+                  Create account
+                </button>
+                <p id="register-message" class="form-message" role="alert"></p>
+              </form>
+
+              <p id="auth-flash" class="form-message" role="status"></p>
+              <p class="account-guest-note">
+                Or play as a guest — type a call sign below and share a room code.
+              </p>
+            </div>
+
             <label class="field">
               <span class="field-label">Call sign</span>
               <input
@@ -147,6 +269,18 @@
             </div>
           </section>
         </div>
+
+        <section class="panel ranking-panel" aria-labelledby="ranking-title">
+          <div class="panel-header">
+            <h2 id="ranking-title">Frontier ranking</h2>
+            <span class="stamp">TOP 10</span>
+          </div>
+          <div id="ranking-list" class="ranking-list" aria-live="polite">
+            <p class="ranking-empty">
+              Sign in and finish a match — every breach is recorded on this board.
+            </p>
+          </div>
+        </section>
 
         <footer class="menu-footer">
           <span>Recommended: desktop browser, mouse and sound on.</span>
@@ -306,6 +440,10 @@
           <h2 id="result-title" class="result-title">Victory</h2>
           <p id="result-subtitle" class="result-subtitle"></p>
           <div id="result-stats" class="result-stats"></div>
+          <section class="result-ranking" aria-labelledby="result-ranking-title">
+            <h3 id="result-ranking-title" class="result-ranking-title">Frontier ranking</h3>
+            <div id="result-ranking" class="ranking-list" aria-live="polite"></div>
+          </section>
           <div class="result-actions">
             <button id="rematch-btn" class="btn btn-primary" type="button">Rematch</button>
             <button id="leave-result" class="btn btn-ghost" type="button">Leave room</button>

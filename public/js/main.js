@@ -9,6 +9,12 @@ import {
   isGoalRow,
 } from '/shared/config.js';
 import { GameAudio } from './audio.js';
+import {
+  getAuthUser,
+  initAuth,
+  refreshRanking,
+  renderRanking,
+} from './auth.js';
 import { effectIconSvg } from './icons.js';
 import { GameRenderer } from './renderer.js';
 
@@ -109,6 +115,8 @@ const resultKicker = $('result-kicker');
 const resultTitle = $('result-title');
 const resultSubtitle = $('result-subtitle');
 const resultStats = $('result-stats');
+const resultRankingEl = $('result-ranking');
+const rankingListEl = $('ranking-list');
 const rematchBtn = $('rematch-btn');
 const leaveResultBtn = $('leave-result');
 const rematchNote = $('rematch-note');
@@ -981,6 +989,7 @@ function resetToMenu(message = '', tone = 'info') {
   showScreen('menu');
   if (message) showMenuMessage(message, tone);
   updateConnectionStatus();
+  refreshRanking(getAuthUser()?.username);
 }
 
 async function leaveCurrentRoom() {
@@ -1003,6 +1012,8 @@ async function leaveCurrentRoom() {
 /* ── Lobby actions ──────────────────────────────────────────────────── */
 
 function requestedName() {
+  const account = getAuthUser();
+  if (account?.name) return account.name.slice(0, 16);
   return nameInput.value.trim().slice(0, 16) || 'MINER';
 }
 
@@ -1910,6 +1921,7 @@ function showResult(result) {
 
   resultOverlay.classList.remove('hidden');
   updateRematchUi();
+  renderRanking(resultRankingEl, { highlight: getAuthUser()?.username, limit: 10 });
   audio[(isDraw ? 'draw' : isWin ? 'win' : 'lose')]();
   window.setTimeout(() => rematchBtn.focus({ preventScroll: true }), 80);
 }
@@ -2245,6 +2257,21 @@ function initUi() {
 
 initUi();
 setupSocket();
+
+// Account panel + ranking. Both are optional during a match: a guest can still
+// create or join a room with a call sign and a room code.
+initAuth({
+  onUserChange(user) {
+    if (user) {
+      state.name = user.name;
+      nameInput.value = user.name;
+      storeName(user.name);
+    }
+    showMenuMessage('');
+  },
+})
+  .then(() => renderRanking(rankingListEl, { highlight: getAuthUser()?.username }))
+  .catch(() => renderRanking(rankingListEl, {}));
 
 // Read-only inspection hook used by the browser playtest scripts. It is only
 // installed when the page is opened with ?debug=1.
