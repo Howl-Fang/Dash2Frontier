@@ -2269,6 +2269,14 @@ initAuth({
     }
     showMenuMessage('');
   },
+  onGuestMode(isGuest) {
+    showMenuMessage(
+      isGuest
+        ? 'Playing as a guest — type a call sign, then create or join a room.'
+        : '',
+      'info',
+    );
+  },
 })
   .then(() => renderRanking(rankingListEl, { highlight: getAuthUser()?.username }))
   .catch(() => renderRanking(rankingListEl, {}));

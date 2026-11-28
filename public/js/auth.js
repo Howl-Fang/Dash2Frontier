@@ -7,12 +7,16 @@
 // session, which is how a seat gets attributed to an account.
 
 const FLASH_KEY = 'd2f:auth-flash';
+const GUEST_KEY = 'd2f:guest-mode';
 const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,16}$/;
 const PASSWORD_MIN = 6;
 const NAME_MAX = 20;
 
 let currentUser = null;
 let changeHandler = null;
+let guestHandler = null;
+let guestMode = false;
+let authMode = 'signin';
 const rankingTargets = new Set();
 
 const $ = (id) => document.getElementById(id);
@@ -77,25 +81,57 @@ function takeFlash() {
 }
 
 function showAuthMode(mode, { focus = false } = {}) {
-  const signinForm = $('signin-form');
-  const registerForm = $('register-form');
-  const signinTab = $('auth-tab-signin');
-  const registerTab = $('auth-tab-register');
-  const isSignin = mode !== 'register';
-  signinForm?.classList.toggle('hidden', !isSignin);
-  registerForm?.classList.toggle('hidden', isSignin);
+  authMode = mode === 'register' ? 'register' : 'signin';
+  applyAuthVisibility();
+  setMessage($('signin-message'), '');
+  setMessage($('register-message'), '');
+  if (focus) {
+    (authMode === 'signin' ? $('signin-username') : $('register-username'))?.focus({
+      preventScroll: true,
+    });
+  }
+}
+
+/**
+ * Toggle between "sign in / register" and "continue as guest".
+ * Guest mode collapses the forms so the call sign and Create Room are the first
+ * thing a player sees, which is how the room-code pairing flows best.
+ */
+export function setGuestMode(on, { focus = false } = {}) {
+  guestMode = Boolean(on);
+  try {
+    sessionStorage.setItem(GUEST_KEY, guestMode ? '1' : '0');
+  } catch {
+    /* private mode: the choice just does not survive a refresh */
+  }
+  applyAuthVisibility();
+  if (guestMode) {
+    setMessage($('signin-message'), '');
+    setMessage($('register-message'), '');
+    if (focus) $('name-input')?.focus({ preventScroll: true });
+  } else if (focus) {
+    $('signin-username')?.focus({ preventScroll: true });
+  }
+  if (typeof guestHandler === 'function') guestHandler(guestMode);
+}
+
+function applyAuthVisibility() {
+  const guest = guestMode;
+  $('auth-tabs')?.classList.toggle('hidden', guest);
+  $('signin-form')?.classList.toggle('hidden', guest || authMode !== 'signin');
+  $('register-form')?.classList.toggle('hidden', guest || authMode !== 'register');
+  $('guest-switch')?.classList.toggle('hidden', guest);
+  $('guest-back-button')?.classList.toggle('hidden', !guest);
+  $('account-guest-note')?.classList.toggle('hidden', !guest);
+  $('account-signed-out')?.classList.toggle('is-guest', guest);
+
   for (const [tab, active] of [
-    [signinTab, isSignin],
-    [registerTab, !isSignin],
+    [$('auth-tab-signin'), !guest && authMode === 'signin'],
+    [$('auth-tab-register'), !guest && authMode === 'register'],
   ]) {
     if (!tab) continue;
     tab.classList.toggle('is-active', active);
     tab.setAttribute('aria-selected', active ? 'true' : 'false');
-  }
-  setMessage($('signin-message'), '');
-  setMessage($('register-message'), '');
-  if (focus) {
-    (isSignin ? $('signin-username') : $('register-username'))?.focus({ preventScroll: true });
   }
 }
 
@@ -106,6 +142,17 @@ function renderAccount(user) {
   const nameEl = $('account-name');
   const userEl = $('account-username');
   const avatarEl = $('account-avatar');
+
+  if (user) {
+    // A signed-in player never needs the guest view.
+    guestMode = false;
+    try {
+      sessionStorage.removeItem(GUEST_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+  applyAuthVisibility();
 
   signedOut?.classList.toggle('hidden', Boolean(user));
   signedIn?.classList.toggle('hidden', !user);
@@ -176,13 +223,23 @@ function wireForm({ formId, buttonId, messageId, submit, validate }) {
 }
 
 /** Wire the account panel and resolve the current session. */
-export async function initAuth({ onUserChange } = {}) {
+export async function initAuth({ onUserChange, onGuestMode } = {}) {
   changeHandler = onUserChange ?? null;
+  guestHandler = onGuestMode ?? null;
+
+  authMode = 'signin';
+  try {
+    guestMode = sessionStorage.getItem(GUEST_KEY) === '1';
+  } catch {
+    guestMode = false;
+  }
 
   $('auth-tab-signin')?.addEventListener('click', () => showAuthMode('signin', { focus: true }));
   $('auth-tab-register')?.addEventListener('click', () =>
     showAuthMode('register', { focus: true }),
   );
+  $('guest-start-button')?.addEventListener('click', () => setGuestMode(true, { focus: true }));
+  $('guest-back-button')?.addEventListener('click', () => setGuestMode(false, { focus: true }));
 
   wireForm({
     formId: 'signin-form',

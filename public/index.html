@@ -116,7 +116,7 @@
             <p id="account-flash" class="form-message" role="status"></p>
 
             <div id="account-signed-out" class="account-guest-block">
-              <div class="auth-tabs" role="tablist" aria-label="Account">
+              <div id="auth-tabs" class="auth-tabs" role="tablist" aria-label="Account">
                 <button
                   id="auth-tab-signin"
                   class="auth-tab is-active"
@@ -219,9 +219,20 @@
               </form>
 
               <p id="auth-flash" class="form-message" role="status"></p>
-              <p class="account-guest-note">
-                Or play as a guest — type a call sign below and share a room code.
+
+              <div id="guest-switch" class="guest-switch">
+                <span class="guest-switch-label">No account yet?</span>
+                <button id="guest-start-button" class="btn btn-ghost btn-small" type="button">
+                  Continue as guest
+                </button>
+              </div>
+              <p id="account-guest-note" class="account-guest-note">
+                A guest only needs a call sign and a room code. Guest matches are not saved to
+                the ranking.
               </p>
+              <button id="guest-back-button" class="btn btn-ghost btn-small hidden" type="button">
+                Sign in or register
+              </button>
             </div>
 
             <label class="field">
