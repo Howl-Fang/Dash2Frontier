@@ -4,7 +4,7 @@
 
 ## 2. Game home page
 
-The home page shows the title, a short field briefing, a call-sign field, Create Room, and a five-digit numeric room-code join field. It also previews the four skills: Q Build, E Blast, R Overdrive, and F Cryo.
+The home page shows the title, a short field briefing, the four skills (Q Build, E Blast, R Overdrive, F Cryo), and a **Mine access** panel with two account tabs: **Sign in** and **Register**. Registration asks for a username (3–16 letters/numbers/underscore), a call sign shown in the mine, and a password of at least 6 characters, validated on both the browser and the server (empty fields, bad username, short password, mismatched confirmation, duplicate username). The login session is kept in an HTTP-only cookie, so a refresh does not sign the player out. A **guest** can still play by typing a call sign, creating a room, and sharing the five-digit numeric room code; the rival joins by entering that code. A **Frontier ranking** table (top 10 by wins) is shown under the menu.
 
 ## 3. Game play page
 
@@ -12,8 +12,8 @@ The play page shows both miners' energy, nearest-gate progress, buffs, the timer
 
 ## 4. Game over page
 
-The game-over overlay shows Victory, Defeat, or Draw, the reason, the gate used, match duration, and both players' stats. Players can Rematch or Leave Room; readiness and offline status are shown.
+The game-over overlay shows Victory, Defeat, or Draw, the reason, the gate used, match duration, and both players' stats (nearest gate, blocks broken, skills used, cells advanced). The **Frontier ranking** is repeated here with the signed-in player highlighted, and it updates with the match just played. Players can Rematch or Leave Room; readiness and offline status are shown.
 
 ## 5. Cheating
 
-Triple-click **C** to enable. When enabled, instant mining, bedrock-breaking, and a timed rival freeze all activate together. Click **C** can disable it at any time.
+Triple-press **C** to enable. When enabled, instant mining, bedrock-breaking, and a timed rival freeze all activate together. Click **C** can disable it at any time.
