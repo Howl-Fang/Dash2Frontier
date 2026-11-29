@@ -68,6 +68,7 @@ const copyCodeBtn = $('copy-code');
 const lobbyMessage = $('lobby-message');
 const leaveLobbyBtn = $('leave-lobby');
 const slotEls = [$('slot-0'), $('slot-1')];
+const transportBadges = [...document.querySelectorAll('[data-transport]')];
 
 const timerEl = $('timer');
 const statusLine = $('status-line');
@@ -261,12 +262,38 @@ function showScreen(name) {
   }
 }
 
+/**
+ * Show which transport Socket.IO ended up using, so it is obvious in the lobby
+ * (and in any screen recording) that moves travel over a WebSocket rather than
+ * long-polling. The client asks for a WebSocket first, so this normally reads
+ * "WebSocket" within the first tick.
+ */
+function updateTransportBadge() {
+  if (transportBadges.length === 0) return;
+  const name = state.connected ? socket?.io?.engine?.transport?.name : null;
+  const label =
+    name === 'websocket'
+      ? 'WebSocket'
+      : name === 'polling'
+        ? 'HTTP polling'
+        : state.session
+          ? 'Offline'
+          : 'Connecting…';
+  for (const badge of transportBadges) {
+    badge.textContent = `${label} · ${CONFIG.snapshotHz} Hz snapshots`;
+    badge.classList.toggle('is-ws', name === 'websocket');
+    badge.classList.toggle('is-polling', name === 'polling');
+    badge.classList.toggle('is-offline', !name);
+  }
+}
+
 function updateConnectionStatus() {
   const label = state.resuming ? 'Resuming…' : state.connected ? 'Online' : 'Offline';
   connectionStatus.textContent = label;
   connectionStatus.classList.toggle('is-offline', !state.connected);
   muteBtn.classList.toggle('is-muted', audio.muted);
   muteBtn.setAttribute('aria-label', audio.muted ? 'Unmute sound' : 'Mute sound');
+  updateTransportBadge();
   if (state.connected) {
     if (state.resuming) {
       netBannerText.textContent = 'Restoring your match…';
@@ -1185,6 +1212,9 @@ function setupSocket() {
     return;
   }
   socket = window.io({
+    // Ask for a WebSocket first; HTTP polling remains the fallback for
+    // restrictive networks, but the upgrade no longer has to happen first.
+    transports: ['websocket', 'polling'],
     reconnection: true,
     reconnectionDelay: 600,
     reconnectionDelayMax: 3500,
@@ -1194,6 +1224,10 @@ function setupSocket() {
   socket.on('connect', () => {
     state.connected = true;
     updateConnectionStatus();
+    socket.io.engine.on('upgrade', (transport) => {
+      console.info('[d2f] socket transport upgraded to', transport.name);
+      updateTransportBadge();
+    });
     if (state.authReady && (state.needsResume || (state.session && !state.code))) {
       attemptResume();
     } else {

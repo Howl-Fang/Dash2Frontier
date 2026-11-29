@@ -166,13 +166,13 @@ npm test
 - 对手断线时，客户端会显示 Rival offline，对局继续进行；刷新页面后会自动用 `sessionStorage` 中的令牌恢复原座位。
 - 对局结束后双方都点击 Rematch 会生成新地图再开一局；任意一方离开房间，房间即关闭。
 - 服务端不信任客户端：连续移动、碰撞、挖掘目标、技能目标、能量与胜负全部由服务端计算。
-- 服务端模拟 tick 为 33 ms（约 30 Hz），快照按 20 Hz 限流广播并只携带活跃状态；考试题目只在下发时发送一次。客户端对自己的角色做本地预测，只有与服务端偏差较大时才强制拉回，网络较差时移动不再明显卡顿。
+- 服务端模拟 tick 为 33 ms（约 30 Hz），快照按 20 Hz 限流广播并只携带活跃状态；客户端连接时就请求 `transports: ['websocket', 'polling']`，所以第一帧就是 WebSocket，不是先 polling 再升级；考试题目只在下发时发送一次。客户端对自己的角色做本地预测，只有与服务端偏差较大时才强制拉回，网络较差时移动不再明显卡顿。
 - 房间数据仅保存在内存中，服务器重启后清空。
 
 ## 技术栈与结构
 
 - Node.js + Express 5 + `express-session`（登录会话）
-- Socket.IO 4（WebSocket，自动回退 polling）
+- Socket.IO 4：客户端**优先直接用 WebSocket**，只有连不上时才回退 HTTP polling；大厅与对局画面会显示当前传输方式与快照频率（`WebSocket · 20 Hz snapshots`），DevTools 的 WS 帧里可以逐条看到移动/技能消息。
 - 账号密码使用 Node 内置 `crypto.scrypt` 加盐哈希，账号与统计持久化在 `data/users.json`
 - 原生 HTML / CSS / ES Modules + Canvas 2D
 - 无构建步骤、无游戏引擎；矿块纹理、角色和短音效由 Canvas / Web Audio 程序化生成，BGM 与破门 stinger 是 `tools/make-audio.mjs` 生成的 wav（`public/audio/`）。

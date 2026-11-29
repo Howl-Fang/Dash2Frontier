@@ -3283,3 +3283,52 @@ input:focus-visible {
     align-items: flex-start;
   }
 }
+
+
+.transport-line {
+  margin: 10px 0 0;
+}
+
+.transport-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  color: var(--muted-strong);
+  background: rgba(5, 7, 11, 0.5);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.transport-badge::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.transport-badge.is-ws {
+  border-color: rgba(75, 224, 208, 0.45);
+  color: var(--p1);
+}
+
+.transport-badge.is-polling {
+  border-color: rgba(245, 196, 81, 0.45);
+  color: var(--amber);
+}
+
+.transport-badge.is-offline {
+  border-color: rgba(255, 98, 89, 0.4);
+  color: var(--danger);
+}
+
+.transport-badge-compact {
+  padding: 2px 6px;
+  font-size: 8px;
+}
