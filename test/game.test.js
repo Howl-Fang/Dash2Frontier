@@ -76,6 +76,12 @@ const close = (actual, expected, tolerance = 0.02) =>
     `expected ${actual} to be within ${tolerance} of ${expected}`,
   );
 
+/** Test helper: apply one lucky-block status deterministically. */
+const applyStatus = (game, caster, effect, target = 'self') => {
+  const result = game.applyEffect(caster, target === 'rival' ? 1 - caster : caster, effect);
+  return { ok: true, ...result };
+};
+
 test('a zero countdown starts the match immediately', () => {
   const game = newGame();
   assert.equal(game.phase, 'playing');
@@ -568,48 +574,6 @@ test('Invert reverses movement and facing for a timed window', () => {
   assert.ok(player.x < xBefore);
 });
 
-/* ── Cheat mode ─────────────────────────────────────────────────────── */
-
-test('cheat mode instantly mines bedrock and hard-freezes the rival', () => {
-  const map = makeMap();
-  set(map, 1, 13, BLOCK.BEDROCK);
-  set(map, 2, 13, BLOCK.BEDROCK);
-  const game = newGame({ map });
-  const rival = game.getPlayer(1);
-
-  const enabled = game.setCheat(0, true);
-  assert.equal(enabled.ok, true);
-  assert.ok(rival.buffs.freeze > 0);
-  assert.ok(game.takeEvents().some((event) => event.type === 'cheat' && event.enabled));
-
-  game.setDirection(0, 'right');
-  game.setDirection(1, 'right');
-  advance(game, 0.1);
-  assert.equal(get(game, 1, 13), BLOCK.EMPTY);
-  assert.equal(rival.x, 11.5);
-
-  assert.ok(advanceUntil(game, () => get(game, 2, 13) === BLOCK.EMPTY, 2));
-
-  advance(game, 6.2);
-  assert.equal(rival.buffs.freeze, 0);
-  assert.ok(rival.x > 11.5);
-});
-
-test('turning cheat mode off restores normal mining rules', () => {
-  const map = makeMap();
-  set(map, 1, 13, BLOCK.BEDROCK);
-  const game = newGame({ map });
-
-  assert.equal(game.setCheat(0, true).ok, true);
-  assert.equal(game.setCheat(0, false).ok, true);
-  assert.equal(game.getPlayer(0).cheat, false);
-
-  game.setDirection(0, 'right');
-  advance(game, 0.5);
-  assert.equal(get(game, 1, 13), BLOCK.BEDROCK);
-  assert.equal(game.getPlayer(0).mining, null);
-});
-
 /* ── Buffs, debuffs and tradeoffs ───────────────────────────────────── */
 
 test('lucky debuffs usually land on the rival', () => {
@@ -636,7 +600,7 @@ test('Luck guarantees buffs for the next two lucky blocks', () => {
 
   const game = luckyGame({ map, random: () => 0 });
   const player = game.getPlayer(0);
-  assert.equal(game.applyDevEffect(0, 'luck', 'self').ok, true);
+  assert.equal(applyStatus(game,0, 'luck', 'self').ok, true);
   assert.equal(player.luckCharges, 2);
 
   game.setDirection(0, 'right');
@@ -660,7 +624,7 @@ test('Misfortune forces lucky results to debuff its owner', () => {
   set(map, 1, 13, BLOCK.LUCKY);
 
   const game = luckyGame({ map, random: () => 0 });
-  assert.equal(game.applyDevEffect(0, 'misfortune', 'self').ok, true);
+  assert.equal(applyStatus(game,0, 'misfortune', 'self').ok, true);
   game.takeEvents();
 
   game.setDirection(0, 'right');
@@ -678,28 +642,28 @@ test('Reject blocks debuffs and Mundane blocks both directions', () => {
   const player = game.getPlayer(0);
   player.energy = 80;
 
-  assert.equal(game.applyDevEffect(0, 'reject', 'self').ok, true);
-  const rejected = game.applyDevEffect(0, 'drain', 'self');
+  assert.equal(applyStatus(game,0, 'reject', 'self').ok, true);
+  const rejected = applyStatus(game,0, 'drain', 'self');
   assert.equal(rejected.blocked, true);
   assert.equal(player.energy, 80);
 
   const game2 = newGame();
-  assert.equal(game2.applyDevEffect(0, 'mundane', 'self').ok, true);
-  assert.equal(game2.applyDevEffect(0, 'echo', 'self').blocked, true);
-  assert.equal(game2.applyDevEffect(0, 'invert', 'self').blocked, true);
+  assert.equal(applyStatus(game2,0, 'mundane', 'self').ok, true);
+  assert.equal(applyStatus(game2,0, 'echo', 'self').blocked, true);
+  assert.equal(applyStatus(game2,0, 'invert', 'self').blocked, true);
   assert.equal(game2.getPlayer(0).buffs.echo, 0);
 });
 
 test('Drain empties all energy instantly', () => {
   const game = newGame();
   game.getPlayer(0).energy = 90;
-  assert.equal(game.applyDevEffect(1, 'drain', 'rival').ok, true);
+  assert.equal(applyStatus(game,1, 'drain', 'rival').ok, true);
   assert.equal(game.getPlayer(0).energy, 0);
 });
 
 test('Lag lengthens skill cooldowns', () => {
   const game = newGame();
-  assert.equal(game.applyDevEffect(0, 'lag', 'self').ok, true);
+  assert.equal(applyStatus(game,0, 'lag', 'self').ok, true);
   assert.equal(game.castSkill(0, 'overdrive', {}).ok, true);
   assert.ok(game.getPlayer(0).cooldowns.overdrive > 18 * 1.7);
 });
@@ -707,7 +671,7 @@ test('Lag lengthens skill cooldowns', () => {
 test('QTE freeze fills a decaying thaw meter until it breaks', () => {
   const game = newGame();
   const victim = game.getPlayer(1);
-  assert.equal(game.applyDevEffect(0, 'freeze', 'rival').ok, true);
+  assert.equal(applyStatus(game,0, 'freeze', 'rival').ok, true);
   assert.ok(victim.buffs.qte > 0);
   const start = victim.thawProgress;
   assert.ok(start > 0);
@@ -732,7 +696,7 @@ test('QTE freeze fills a decaying thaw meter until it breaks', () => {
 test('QTE freeze also expires on its own timer', () => {
   const game = newGame();
   const victim = game.getPlayer(1);
-  assert.equal(game.applyDevEffect(0, 'freeze', 'rival').ok, true);
+  assert.equal(applyStatus(game,0, 'freeze', 'rival').ok, true);
   game.setDirection(1, 'left');
   advance(game, 6.2);
   assert.equal(victim.buffs.qte, 0);
@@ -742,7 +706,7 @@ test('QTE freeze also expires on its own timer', () => {
 test('Hijack locks direction while the auto-drill keeps running', () => {
   const game = newGame();
   const player = game.getPlayer(0);
-  assert.equal(game.applyDevEffect(0, 'hijack', 'self').ok, true);
+  assert.equal(applyStatus(game,0, 'hijack', 'self').ok, true);
   assert.equal(player.heldDir, 'right');
 
   assert.equal(game.setDirection(0, 'left').locked, true);
@@ -761,7 +725,7 @@ test('Balance speeds up the trailing miner and slows the leader', () => {
   set(trailingMap, 1, 13, BLOCK.GRANITE);
   const trailing = newGame({ map: trailingMap });
   trailing.getPlayer(1).x = 6.5;
-  assert.equal(trailing.applyDevEffect(0, 'balance', 'self').ok, true);
+  assert.equal(applyStatus(trailing,0, 'balance', 'self').ok, true);
   trailing.setDirection(0, 'right');
   advance(trailing, 1);
   assert.equal(get(trailing, 1, 13), BLOCK.EMPTY);
@@ -770,7 +734,7 @@ test('Balance speeds up the trailing miner and slows the leader', () => {
   set(leaderMap, 7, 13, BLOCK.GRANITE);
   const leader = newGame({ map: leaderMap });
   leader.getPlayer(0).x = 6.5;
-  assert.equal(leader.applyDevEffect(0, 'balance', 'self').ok, true);
+  assert.equal(applyStatus(leader,0, 'balance', 'self').ok, true);
   leader.setDirection(0, 'right');
   advance(leader, 1);
   assert.equal(get(leader, 7, 13), BLOCK.GRANITE);
@@ -778,7 +742,7 @@ test('Balance speeds up the trailing miner and slows the leader', () => {
 
 test('Exam rewards correct answers and punishes wrong ones', () => {
   const game = newGame();
-  assert.equal(game.applyDevEffect(0, 'exam', 'self').ok, true);
+  assert.equal(applyStatus(game,0, 'exam', 'self').ok, true);
   const exam = game.getPlayer(0).exam;
   assert.ok(exam);
   assert.equal(exam.questions.length, 3);
@@ -800,7 +764,7 @@ test('Exam rewards correct answers and punishes wrong ones', () => {
   assert.ok(game.takeEvents().some((event) => event.type === 'examResult' && event.passed));
 
   const failing = newGame();
-  assert.equal(failing.applyDevEffect(0, 'exam', 'self').ok, true);
+  assert.equal(applyStatus(failing,0, 'exam', 'self').ok, true);
   const wrong = failing.getPlayer(0).exam.answers.map((answer) => (answer + 1) % 4);
   const failed = failing.submitExam(0, wrong);
   assert.equal(failed.passed, false);
@@ -809,7 +773,7 @@ test('Exam rewards correct answers and punishes wrong ones', () => {
 
 test('Exam times out into the failure debuff', () => {
   const game = newGame();
-  assert.equal(game.applyDevEffect(0, 'exam', 'self').ok, true);
+  assert.equal(applyStatus(game,0, 'exam', 'self').ok, true);
   advance(game, 10.5);
   assert.equal(game.getPlayer(0).exam, null);
   assert.ok(game.getPlayer(0).buffs.examFail > 0);
@@ -817,7 +781,7 @@ test('Exam times out into the failure debuff', () => {
 
 test('Lockdown seals both gates and blocks entry until it expires', () => {
   const game = newGame();
-  assert.equal(game.applyDevEffect(0, 'lockdown', 'self').ok, true);
+  assert.equal(applyStatus(game,0, 'lockdown', 'self').ok, true);
   assert.ok(game.lockdown > 0);
   assert.ok(game.snapshot().lockdownMs > 0);
 

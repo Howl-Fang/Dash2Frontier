@@ -73,15 +73,6 @@ export function attachGameHandlers(manager, socket) {
     }
   });
 
-  socket.on('game:cheat', (payload, ack) => {
-    try {
-      callAck(ack, manager.setCheat(socket, payload?.enabled));
-    } catch (error) {
-      console.error('game:cheat failed', error);
-      callAck(ack, { ok: false, error: 'server', message: 'Could not toggle cheat mode.' });
-    }
-  });
-
   socket.on('game:thaw', (payload, ack) => {
     try {
       callAck(ack, manager.tapThaw(socket));
@@ -97,15 +88,6 @@ export function attachGameHandlers(manager, socket) {
     } catch (error) {
       console.error('game:examAnswer failed', error);
       callAck(ack, { ok: false, error: 'server', message: 'Could not submit the exam.' });
-    }
-  });
-
-  socket.on('dev:effect', (payload, ack) => {
-    try {
-      callAck(ack, manager.applyDevEffect(socket, payload?.effect, payload?.target));
-    } catch (error) {
-      console.error('dev:effect failed', error);
-      callAck(ack, { ok: false, error: 'server', message: 'Could not apply that effect.' });
     }
   });
 

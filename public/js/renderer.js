@@ -804,7 +804,7 @@ export class GameRenderer {
     if (Math.abs(dx) + Math.abs(dy) > 1.5) return false;
 
     const buffs = player.buffs || {};
-    if ((buffs.freeze || 0) > 0 || (buffs.qte || 0) > 0) return false;
+    if ((buffs.qte || 0) > 0) return false;
     let travel = this.localInput;
     if ((buffs.hijack || 0) > 0) travel = player.facing || travel;
     else if ((buffs.invert || 0) > 0) travel = oppositeDirection(travel) || travel;
@@ -1667,27 +1667,8 @@ export class GameRenderer {
       }
     }
 
-    const hardFrozen = player.buffs?.freeze > 0;
     const qteFrozen = player.buffs?.qte > 0;
-    if (hardFrozen) {
-      // Cheat-mode hard freeze: a red cage.
-      const tone = '255, 120, 96';
-      const cage = 0.55 + 0.25 * Math.sin(this.time * 6);
-      ctx.strokeStyle = `rgba(${tone}, ${cage})`;
-      ctx.lineWidth = Math.max(1, tile * 0.06);
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.arc(x, y, tile * 0.66, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(214, 240, 255, 0.8)';
-      for (let i = 0; i < 4; i += 1) {
-        const angle = (Math.PI / 2) * i + Math.PI / 4;
-        const px = x + Math.cos(angle) * tile * 0.55;
-        const py = y + Math.sin(angle) * tile * 0.55;
-        ctx.fillRect(px - 1, py - 1, 2.5, 2.5);
-      }
-    } else if (qteFrozen) {
+    if (qteFrozen) {
       // QTE freeze: a thaw meter drawn as a ring around the miner.
       const progress = clamp(player.thaw?.progress ?? 0, 0, 1);
       const radius = tile * 0.82;
@@ -1708,17 +1689,6 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.arc(x, y, tile * 0.6, 0, Math.PI * 2);
       ctx.stroke();
-    }
-
-    if (player.cheat) {
-      ctx.strokeStyle = 'rgba(255, 215, 106, 0.6)';
-      ctx.lineWidth = Math.max(1, tile * 0.05);
-      const spin = this.time * 4;
-      for (let i = 0; i < 3; i += 1) {
-        ctx.beginPath();
-        ctx.arc(x, y, tile * (0.52 + i * 0.1), spin + i * 2.1, spin + i * 2.1 + 1.1);
-        ctx.stroke();
-      }
     }
 
     if (isYou) {

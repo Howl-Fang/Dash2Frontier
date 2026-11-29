@@ -93,17 +93,12 @@ const muteBtn = $('mute-btn');
 const canvas = $('game-canvas');
 const stageEl = $('stage');
 const flashEl = $('screen-flash');
-const cheatBadgeEl = $('cheat-badge');
 const fieldLogEl = $('field-log');
 const statusTipEl = $('status-tip');
 const examOverlay = $('exam-overlay');
 const examTimerEl = $('exam-timer');
 const examQuestionsEl = $('exam-questions');
 const examSubmitBtn = $('exam-submit');
-const devSidebar = $('dev-sidebar');
-const devCloseBtn = $('dev-close');
-const devEffectsEl = $('dev-effects');
-const devTargetBtns = Array.from(document.querySelectorAll('.dev-target'));
 
 const resultOverlay = $('result-overlay');
 const resultKicker = $('result-kicker');
@@ -162,16 +157,11 @@ const state = {
   sentDir: null,
   skillButtons: new Map(),
   lastBreakSoundAt: 0,
-  cheat: false,
-  cheatPresses: [],
   hijackActive: false,
   examId: null,
   examAnswers: [],
   examData: null,
   submittedExamId: null,
-  devOpen: false,
-  devTarget: 'self',
-  devPresses: [],
   targeting: null,
   targetingHover: null,
   targetingCells: [],
@@ -264,7 +254,6 @@ function showScreen(name) {
   for (const [key, element] of Object.entries(screens)) {
     element.classList.toggle('hidden', key !== name);
   }
-  updateCheatBadge();
   if (name === 'game') {
     requestAnimationFrame(() => renderer.measure());
   }
@@ -368,115 +357,6 @@ function addLuckyNote(event) {
     node.classList.add('is-out');
     window.setTimeout(() => node.remove(), 280);
   }, 2600);
-}
-
-/* ── Hidden cheat mode (triple-tap C) ───────────────────────────────── */
-
-const CHEAT_TRIPLE_WINDOW_MS = 700;
-
-function updateCheatBadge() {
-  if (!cheatBadgeEl) return;
-  cheatBadgeEl.classList.toggle('hidden', !(state.cheat && state.screen === 'game'));
-}
-
-function handleCheatKey() {
-  if (state.screen !== 'game' || state.phase !== 'playing' || state.result) return;
-  // While the mode is on, a single C press turns it straight back off.
-  if (state.cheat) {
-    state.cheatPresses = [];
-    requestCheat(false);
-    return;
-  }
-  const now = performance.now();
-  state.cheatPresses = state.cheatPresses.filter((at) => now - at <= CHEAT_TRIPLE_WINDOW_MS);
-  state.cheatPresses.push(now);
-  if (state.cheatPresses.length >= 3) {
-    state.cheatPresses = [];
-    requestCheat(true);
-  }
-}
-
-async function requestCheat(enabled) {
-  if (!state.connected || !socket) return;
-  const result = await emitAck('game:cheat', { enabled }, 2500);
-  if (!result.ok) {
-    addToast(result.message || 'Cheat mode failed.', 'danger', 2200);
-  }
-}
-
-/* ── Developer menu (triple-tap ]) ──────────────────────────────────── */
-
-const DEV_TRIPLE_WINDOW_MS = 700;
-const DEV_GROUPS = [
-  ['buff', 'Buffs'],
-  ['debuff', 'Debuffs'],
-  ['tradeoff', 'Tradeoffs'],
-];
-
-function setDevMenu(open) {
-  state.devOpen = Boolean(open);
-  if (devSidebar) devSidebar.classList.toggle('hidden', !state.devOpen);
-}
-
-function handleDevKey() {
-  if (state.screen !== 'game') return;
-  const now = performance.now();
-  state.devPresses = state.devPresses.filter((at) => now - at <= DEV_TRIPLE_WINDOW_MS);
-  state.devPresses.push(now);
-  if (state.devPresses.length >= 3) {
-    state.devPresses = [];
-    setDevMenu(!state.devOpen);
-    audio.click();
-  }
-}
-
-function buildDevMenu() {
-  if (!devEffectsEl) return;
-  devEffectsEl.replaceChildren();
-  for (const [kind, label] of DEV_GROUPS) {
-    const heading = document.createElement('p');
-    heading.className = 'dev-group-label';
-    heading.textContent = label;
-    devEffectsEl.append(heading);
-    for (const def of Object.values(EFFECTS)) {
-      if (def.kind !== kind) continue;
-      const row = document.createElement('div');
-      row.className = `dev-effect is-${kind}`;
-      const icon = document.createElement('span');
-      icon.className = 'dev-effect-icon';
-      icon.innerHTML = effectIconSvg(def.id, 'dev-glyph');
-      const body = document.createElement('div');
-      const name = document.createElement('span');
-      name.className = 'dev-effect-name';
-      name.textContent = def.name;
-      const description = document.createElement('p');
-      description.className = 'dev-effect-desc';
-      description.textContent = def.description || '';
-      body.append(name, description);
-      const trigger = document.createElement('button');
-      trigger.type = 'button';
-      trigger.className = 'dev-trigger';
-      trigger.textContent = 'Trigger';
-      trigger.addEventListener('click', () => triggerDevEffect(def.id));
-      row.append(icon, body, trigger);
-      devEffectsEl.append(row);
-    }
-  }
-}
-
-async function triggerDevEffect(effectId) {
-  if (!state.connected || !socket) {
-    addToast('Not connected.', 'danger', 1800);
-    return;
-  }
-  const result = await emitAck(
-    'dev:effect',
-    { effect: effectId, target: state.devTarget },
-    3000,
-  );
-  if (!result.ok) {
-    addToast(result.message || 'Could not apply that effect.', 'danger', 2200);
-  }
 }
 
 /* ── Skills ─────────────────────────────────────────────────────────── */
@@ -951,14 +831,9 @@ function resetGameView() {
   state.phase = 'lobby';
   state.result = null;
   state.awaitingRematch = false;
-  state.cheat = false;
-  state.cheatPresses = [];
   state.hijackActive = false;
-  state.devPresses = [];
   state.examData = null;
-  setDevMenu(false);
   hideExam();
-  updateCheatBadge();
   state.wasCountdown = false;
   state.countdownValue = null;
   state.rematchReady = [false, false];
@@ -1208,12 +1083,8 @@ function onGameInit(payload) {
   state.pressedKeys = [];
   state.sentDir = null;
   state.rematchReady = [false, false];
-  state.cheat = false;
-  state.cheatPresses = [];
   state.hijackActive = false;
-  state.devPresses = [];
   state.examData = null;
-  setDevMenu(false);
   hideExam();
   updateSessionIdentity();
 
@@ -1248,8 +1119,6 @@ function onSnapshot(snapshot) {
   state.seq = snapshot.seq;
   state.snapshot = snapshot;
   state.phase = snapshot.phase;
-  state.cheat = Boolean(snapshot.players?.[state.you]?.cheat);
-  updateCheatBadge();
   const hijacked = (snapshot.players?.[state.you]?.buffs?.hijack ?? 0) > 0;
   if (state.hijackActive && !hijacked) {
     // The server ignored our inputs while Hijack was active; resend what we
@@ -1358,22 +1227,6 @@ function onFx(payload) {
           event.passed ? 'buff' : 'debuff',
         );
         break;
-      case 'cheat': {
-        const rivalName = state.players[1 - state.you]?.name || 'The rival';
-        addFieldLog(
-          event.enabled
-            ? event.player === state.you
-              ? 'CHEAT MODE ON — INSTANT DRILL · BEDROCK BREAKS · RIVAL FROZEN'
-              : `${rivalName.toUpperCase()} ENABLED CHEAT MODE — YOU ARE FROZEN`
-            : event.player === state.you
-              ? 'CHEAT MODE OFF'
-              : `${rivalName.toUpperCase()} DISABLED CHEAT MODE`,
-          event.enabled ? 'debuff' : 'cyan',
-        );
-        notifyPlayer(event.player, event.enabled ? 'CHEAT ON' : 'CHEAT OFF', 'gold');
-        if (event.enabled) flashScreen();
-        break;
-      }
       case 'cryoBurst': {
         renderer.addCryoBurst(event);
         audio.cryoBurst(event.player === state.you, event.hit);
@@ -1484,7 +1337,6 @@ const STATUS_CHIP_ORDER = [
   'mundane',
   'examPass',
   'examFail',
-  'freeze',
   'luck',
   'apotheosis',
   'exam',
@@ -1764,12 +1616,8 @@ function updateStatusLine(snapshot) {
     statusLine.textContent = 'MATCH OVER';
   } else if (me?.buffs?.qte > 0) {
     statusLine.textContent = `FROZEN — MASH WASD · THAW ${Math.round((me.thaw?.progress ?? 0) * 100)}%`;
-  } else if (me?.buffs?.freeze > 0) {
-    statusLine.textContent = 'FROZEN IN PLACE — CANNOT MOVE OR DRILL';
   } else if (me?.buffs?.hijack > 0) {
     statusLine.textContent = 'HIJACKED — DIRECTION LOCKED · DRILL ×3';
-  } else if (me?.cheat) {
-    statusLine.textContent = 'CHEAT MODE — INSTANT DRILL · BEDROCK BREAKS';
   } else if (opponent?.connected === false) {
     statusLine.textContent = 'RIVAL OFFLINE — MATCH CONTINUES';
   } else if (me?.mining) {
@@ -2018,30 +1866,9 @@ function onKeyDown(event) {
   if (isTypingTarget(event.target)) return;
   if (state.screen !== 'game') return;
 
-  if (event.code === 'Escape') {
-    if (state.devOpen) {
-      event.preventDefault();
-      setDevMenu(false);
-      return;
-    }
-    if (state.targeting) {
-      event.preventDefault();
-      cancelTargeting();
-      return;
-    }
-  }
-
-  if (event.code === 'KeyC') {
+  if (event.code === 'Escape' && state.targeting) {
     event.preventDefault();
-    if (event.repeat) return;
-    handleCheatKey();
-    return;
-  }
-
-  if (event.code === 'BracketRight') {
-    event.preventDefault();
-    if (event.repeat) return;
-    handleDevKey();
+    cancelTargeting();
     return;
   }
 
@@ -2147,16 +1974,6 @@ function initUi() {
   buildSkillCards();
   setupMuteButton();
   setupStatusTooltip();
-  buildDevMenu();
-  for (const button of devTargetBtns) {
-    button.addEventListener('click', () => {
-      state.devTarget = button.dataset.target === 'rival' ? 'rival' : 'self';
-      for (const node of devTargetBtns) {
-        node.classList.toggle('is-active', node === button);
-      }
-    });
-  }
-  if (devCloseBtn) devCloseBtn.addEventListener('click', () => setDevMenu(false));
   updateConnectionStatus();
   updateHudEmpty();
   if (seamSizeEl) seamSizeEl.textContent = `SHARED SEAM / ${CONFIG.cols} × ${CONFIG.rows}`;

@@ -302,8 +302,8 @@ export const EFFECTS = Object.freeze({
 });
 
 // Player-visible status catalogue. `buffKey` maps a status to the timer stored
-// on the player; skill buffs (Overdrive/Cryo) and cheat freeze live here too so
-// the HUD can render every active effect with one icon set.
+// on the player; skill buffs (Overdrive/Cryo) live here too so the HUD can
+// render every active effect with one icon set.
 export const STATUS_DEFS = Object.freeze({
   overdrive: {
     id: 'overdrive',
@@ -371,13 +371,6 @@ export const STATUS_DEFS = Object.freeze({
     short: 'FAIL',
     kind: 'debuff',
     description: 'Drill ×0.5 after failing the exam.',
-  },
-  freeze: {
-    id: 'freeze',
-    name: 'Hard Frozen',
-    short: 'LOCK',
-    kind: 'debuff',
-    description: 'Cheat-mode freeze: cannot move or drill.',
   },
   hijack: { id: 'hijack', name: 'Hijack', short: 'STEER', kind: 'tradeoff' },
   exam: {
@@ -479,10 +472,6 @@ export const CONFIG = Object.freeze({
     regenPerSecond: 2.5,
     perBlock: 2,
     perBlastBlock: 1,
-  }),
-  // Hidden cheat mode (triple-tap C). Freezing is a hard immobilise, not Cryo.
-  cheat: Object.freeze({
-    freezeSeconds: 6,
   }),
   // Lucky-block debuffs mostly hit the rival; this is the chance to hit self.
   luckySelfDebuffChance: 0.2,

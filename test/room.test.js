@@ -134,6 +134,9 @@ const createTestServer = (overrides = {}) => {
 
 const connectClient = async (server) => server.connect();
 
+/** Reach into the authoritative game to trigger a status deterministically. */
+const gameFor = (server, code) => server.manager.rooms.get(code)?.game;
+
 const closeServer = async (server, clients) => {
   for (const client of clients) client.disconnect();
   server.close();
@@ -312,40 +315,7 @@ test('leaving a room closes it for the other player', async () => {
   }
 });
 
-test('a client can toggle cheat mode and freeze the rival', async () => {
-  const server = createTestServer(fastConfig({ matchSeconds: 8 }));
-  const clients = [];
-  try {
-    const host = await connectClient(server);
-    const guest = await connectClient(server);
-    clients.push(host, guest);
-
-    const created = await host.emitAck('room:create', { name: 'Ada' });
-    const hostPlaying = host.waitFor(
-      'game:snapshot',
-      (snapshot) => snapshot.phase === 'playing',
-      4000,
-    );
-    await guest.emitAck('room:join', { code: created.code, name: 'Bo' });
-    await hostPlaying;
-
-    const enabled = await host.emitAck('game:cheat', { enabled: true });
-    assert.equal(enabled.ok, true);
-    const frozen = await host.waitFor(
-      'game:snapshot',
-      (snapshot) => (snapshot.players?.[1]?.buffs?.freeze ?? 0) > 0,
-      3000,
-    );
-    assert.ok(frozen.players[1].buffs.freeze > 0);
-
-    const disabled = await host.emitAck('game:cheat', { enabled: false });
-    assert.equal(disabled.ok, true);
-  } finally {
-    await closeServer(server, clients);
-  }
-});
-
-test('developer effects reach the selected target over the socket', async () => {
+test('engine statuses reach both clients over the socket', async () => {
   const server = createTestServer(fastConfig({ matchSeconds: 15 }));
   const clients = [];
   try {
@@ -362,8 +332,8 @@ test('developer effects reach the selected target over the socket', async () => 
     await guest.emitAck('room:join', { code: created.code, name: 'Bo' });
     await hostPlaying;
 
-    const fogged = await host.emitAck('dev:effect', { effect: 'fog', target: 'rival' });
-    assert.equal(fogged.ok, true);
+    const game = gameFor(server, created.code);
+    assert.equal(game.applyEffect(0, 1, 'fog').blocked, false);
     const fogSnapshot = await host.waitFor(
       'game:snapshot',
       (snapshot) => (snapshot.players?.[1]?.buffs?.fog ?? 0) > 0,
@@ -381,8 +351,7 @@ test('developer effects reach the selected target over the socket', async () => 
         ),
       3000,
     );
-    const exam = await host.emitAck('dev:effect', { effect: 'exam', target: 'self' });
-    assert.equal(exam.ok, true);
+    assert.equal(game.applyEffect(0, 0, 'exam').blocked, false);
     const startEvent = (await examStartFx).events.find((event) => event.type === 'examStart');
     assert.equal(startEvent.exam.questions.length, 3);
     assert.equal(startEvent.exam.questions[0].options.length, 4);
@@ -415,8 +384,8 @@ test('a frozen player can mash direction keys to thaw', async () => {
     await guest.emitAck('room:join', { code: created.code, name: 'Bo' });
     await hostPlaying;
 
-    const frozen = await host.emitAck('dev:effect', { effect: 'freeze', target: 'rival' });
-    assert.equal(frozen.ok, true);
+    const game = gameFor(server, created.code);
+    assert.equal(game.applyEffect(0, 1, 'freeze').blocked, false);
     await host.waitFor(
       'game:snapshot',
       (snapshot) => Boolean(snapshot.players?.[1]?.thaw),

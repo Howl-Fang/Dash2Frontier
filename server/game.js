@@ -32,7 +32,6 @@ const TIMED_BUFFS = Object.freeze([
   'cryo',
   'echo',
   'invert',
-  'freeze',
   'fog',
   'lag',
   'qte',
@@ -116,7 +115,6 @@ export class Game {
         cryo: 0,
         echo: 0,
         invert: 0,
-        freeze: 0,
         fog: 0,
         lag: 0,
         qte: 0,
@@ -133,7 +131,6 @@ export class Game {
       apotheosis: 0,
       thawProgress: 0,
       exam: null,
-      cheat: false,
       stats: { blocksMined: 0, skillsUsed: 0, cellsMoved: 0 },
     };
   }
@@ -181,39 +178,6 @@ export class Game {
     }
     player.heldDir = direction;
     return { ok: true };
-  }
-
-  /**
-   * Hidden cheat mode. Enabling it grants instant mining and bedrock breaking
-   * for as long as it stays on, and hard-freezes the rival for a short burst.
-   */
-  setCheat(index, enabled) {
-    const player = this.players[index];
-    if (!player) return { ok: false, error: 'inactive', message: 'No miner there.' };
-    if (this.phase !== 'playing') {
-      return { ok: false, error: 'phase', message: 'The match is not running.' };
-    }
-    const next = Boolean(enabled);
-    if (player.cheat === next) return { ok: true, cheat: next };
-
-    player.cheat = next;
-    if (next) {
-      const freeze = this.config.cheat?.freezeSeconds ?? 0;
-      for (const other of this.players) {
-        if (other.index !== index) {
-          other.buffs.freeze = Math.max(other.buffs.freeze, freeze);
-        }
-      }
-      this.pendingEvents.push({
-        type: 'cheat',
-        player: index,
-        enabled: true,
-        freezeMs: Math.round(freeze * 1000),
-      });
-    } else {
-      this.pendingEvents.push({ type: 'cheat', player: index, enabled: false, freezeMs: 0 });
-    }
-    return { ok: true, cheat: next };
   }
 
   update(dt) {
@@ -282,8 +246,8 @@ export class Game {
   }
 
   #updatePlayer(player, dt) {
-    // Cheat freeze and the QTE freeze are hard stops: no movement, no mining.
-    if (player.buffs.freeze > 0 || player.buffs.qte > 0) {
+    // The QTE freeze is a hard stop: no movement, no mining.
+    if (player.buffs.qte > 0) {
       player.mining = null;
       return;
     }
@@ -555,8 +519,7 @@ export class Game {
 
     if (col < 0 || col >= this.map.cols || row < 0 || row >= this.map.rows) return null;
     const block = this.map.cells[cellIndex(col, row, this.map.cols)];
-    // Cheat mode lets the miner chew through bedrock as well.
-    if (!isDiggable(block) && !(player.cheat && block === BLOCK.BEDROCK)) return null;
+    if (!isDiggable(block)) return null;
     return { col, row, block };
   }
 
@@ -573,11 +536,6 @@ export class Game {
       current.row !== candidate.row ||
       current.block !== candidate.block
     ) {
-      if (player.cheat) {
-        player.mining = null;
-        this.#breakTarget(player, candidate);
-        return;
-      }
       player.mining = {
         ...candidate,
         baseTime:
@@ -601,13 +559,6 @@ export class Game {
     const index = cellIndex(current.col, current.row, this.map.cols);
     if (this.map.cells[index] !== current.block) {
       player.mining = null;
-      return;
-    }
-
-    // Cheat mode skips the timer entirely: one block per tick.
-    if (player.cheat) {
-      player.mining = null;
-      this.#breakTarget(player, current);
       return;
     }
 
@@ -658,7 +609,7 @@ export class Game {
     const echoIndex = cellIndex(col, row, this.map.cols);
     const echoBlock = this.map.cells[echoIndex];
     if (echoBlock === BLOCK.EMPTY) return;
-    if (echoBlock === BLOCK.BEDROCK && !player.cheat) return;
+    if (echoBlock === BLOCK.BEDROCK) return;
     this.#breakBlock(echoIndex, col, row, echoBlock, player, 'echo');
   }
 
@@ -775,7 +726,7 @@ export class Game {
       this.#applyTerrain(player, effect, col, row);
       return;
     }
-    this.#applyEffect(player.index, target.index, effectId, { col, row });
+    this.applyEffect(player.index, target.index, effectId, { col, row });
   }
 
   #applyTerrain(player, effect, col, row) {
@@ -826,10 +777,11 @@ export class Game {
   }
 
   /**
-   * Apply one player status. Mundane blocks buffs and debuffs; Reject blocks
-   * debuffs. Tradeoffs are always self-imposed and bypass both.
+   * Apply one player status from a lucky-block roll (also used by unit tests
+   * to trigger a status deterministically). Mundane blocks buffs and debuffs;
+   * Reject blocks debuffs. Tradeoffs bypass both.
    */
-  #applyEffect(casterIndex, targetIndex, effectId, meta = {}) {
+  applyEffect(casterIndex, targetIndex, effectId, meta = {}) {
     const def = EFFECTS[effectId];
     const target = this.players[targetIndex];
     if (!def || !target) return { blocked: false };
@@ -908,22 +860,6 @@ export class Game {
     const passed = player.exam.answers.every((answer, i) => Number(answers[i]) === answer);
     this.#finishExam(player, passed, 'submitted');
     return { ok: true, passed };
-  }
-
-  /** Developer menu: force a status on self or the rival. */
-  applyDevEffect(index, effectId, target = 'self') {
-    if (this.phase !== 'playing') {
-      return { ok: false, error: 'phase', message: 'The match is not running.' };
-    }
-    const caster = this.players[index];
-    if (!caster) return { ok: false, error: 'inactive', message: 'No miner there.' };
-    const def = EFFECTS[effectId];
-    if (!def || def.kind === 'terrain') {
-      return { ok: false, error: 'effect', message: 'Unknown effect.' };
-    }
-    const targetIndex = target === 'rival' ? 1 - index : index;
-    const result = this.#applyEffect(index, targetIndex, effectId, {});
-    return { ok: true, target: targetIndex, blocked: result.blocked };
   }
 
   #startExam(player) {
@@ -1466,7 +1402,6 @@ export class Game {
               remainingMs: Math.max(0, Math.round(player.exam.remaining * 1000)),
             }
           : null,
-        cheat: player.cheat,
         progress: round(this.#progressFor(player), 3),
       })),
       effects: {

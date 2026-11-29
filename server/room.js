@@ -248,18 +248,6 @@ export class RoomManager {
     return room.game.castSkill(player.index, skillId, payload);
   }
 
-  setCheat(socket, enabled) {
-    const context = this.#contextForSocket(socket);
-    if (!context) {
-      return { ok: false, error: 'room', message: 'You are not in a room.' };
-    }
-    const { room, player } = context;
-    if (!room.game) {
-      return { ok: false, error: 'game', message: 'The match is not running.' };
-    }
-    return room.game.setCheat(player.index, enabled);
-  }
-
   tapThaw(socket) {
     const context = this.#contextForSocket(socket);
     if (!context) {
@@ -282,18 +270,6 @@ export class RoomManager {
       return { ok: false, error: 'game', message: 'The match is not running.' };
     }
     return room.game.submitExam(player.index, answers);
-  }
-
-  applyDevEffect(socket, effectId, target) {
-    const context = this.#contextForSocket(socket);
-    if (!context) {
-      return { ok: false, error: 'room', message: 'You are not in a room.' };
-    }
-    const { room, player } = context;
-    if (!room.game) {
-      return { ok: false, error: 'game', message: 'The match is not running.' };
-    }
-    return room.game.applyDevEffect(player.index, effectId, target);
   }
 
   rematch(socket) {
