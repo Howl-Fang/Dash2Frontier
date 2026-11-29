@@ -25,7 +25,113 @@
       <span id="net-banner-text">Connection lost — reconnecting…</span>
     </div>
 
-    <main id="screen-menu" class="screen screen-menu">
+    <main id="screen-auth" class="screen screen-auth" aria-labelledby="auth-heading">
+      <div class="auth-shell">
+        <header class="auth-brand">
+          <p class="eyebrow"><span class="eyebrow-line"></span>Two-player mining race</p>
+          <h1 class="logo auth-logo" aria-label="Dash2Frontier">
+            <span class="logo-word logo-dash">DASH</span><span class="logo-two">2</span
+            ><span class="logo-word logo-frontier">FRONTIER</span>
+          </h1>
+          <p class="tagline">
+            One seam. Two drills. Sign in to keep your record on the Frontier ranking, or
+            head straight into the mine as a guest.
+          </p>
+        </header>
+
+        <section class="panel auth-panel">
+          <div class="panel-header">
+            <h2 id="auth-heading">Mine access</h2>
+            <span class="stamp">D2F / 04:00</span>
+          </div>
+
+          <form id="signin-form" class="auth-form" novalidate>
+            <label class="field">
+              <span class="field-label">Username</span>
+              <input
+                id="signin-username"
+                type="text"
+                maxlength="16"
+                autocomplete="username"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="miner_name"
+              />
+            </label>
+            <label class="field">
+              <span class="field-label">Password</span>
+              <input
+                id="signin-password"
+                type="password"
+                maxlength="64"
+                autocomplete="current-password"
+                placeholder="••••••"
+              />
+            </label>
+            <button id="signin-button" class="btn btn-primary" type="submit">
+              <span>Sign in</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+            <p id="signin-message" class="form-message" role="alert"></p>
+          </form>
+
+          <form id="register-form" class="auth-form hidden" novalidate>
+            <label class="field">
+              <span class="field-label">Username · 3–16 letters, numbers, _</span>
+              <input
+                id="register-username"
+                type="text"
+                maxlength="16"
+                autocomplete="username"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="miner_name"
+              />
+            </label>
+            <p class="auth-hint">Your username is also the call sign shown in the mine.</p>
+            <label class="field">
+              <span class="field-label">Password · min 6 characters</span>
+              <input
+                id="register-password"
+                type="password"
+                maxlength="64"
+                autocomplete="new-password"
+                placeholder="••••••"
+              />
+            </label>
+            <label class="field">
+              <span class="field-label">Confirm password</span>
+              <input
+                id="register-confirm"
+                type="password"
+                maxlength="64"
+                autocomplete="new-password"
+                placeholder="••••••"
+              />
+            </label>
+            <button id="register-button" class="btn btn-primary" type="submit">
+              <span>Create account</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+            <p id="register-message" class="form-message" role="alert"></p>
+          </form>
+
+          <div class="auth-links">
+            <a id="auth-link-register" class="auth-link" href="#register">Create an account</a>
+            <a id="auth-link-signin" class="auth-link hidden" href="#signin">Back to sign in</a>
+            <a id="auth-link-guest" class="auth-link auth-link-guest" href="#guest">
+              Continue as guest →
+            </a>
+          </div>
+          <p id="auth-flash" class="form-message" role="status"></p>
+          <p class="auth-guest-note">
+            Guests play the full game, but their matches are not saved to the ranking.
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <main id="screen-menu" class="screen screen-menu hidden">
       <div class="menu-shell">
         <header class="brand">
           <p class="eyebrow"><span class="eyebrow-line"></span>Two-player mining race</p>
@@ -113,139 +219,18 @@
                 Sign out
               </button>
             </div>
-            <p id="account-flash" class="form-message" role="status"></p>
 
-            <div id="account-signed-out" class="account-guest-block">
-              <div id="auth-tabs" class="auth-tabs" role="tablist" aria-label="Account">
-                <button
-                  id="auth-tab-signin"
-                  class="auth-tab is-active"
-                  type="button"
-                  role="tab"
-                  aria-selected="true"
-                  aria-controls="signin-form"
-                >
-                  Sign in
-                </button>
-                <button
-                  id="auth-tab-register"
-                  class="auth-tab"
-                  type="button"
-                  role="tab"
-                  aria-selected="false"
-                  aria-controls="register-form"
-                >
-                  Register
-                </button>
+            <div id="account-guest" class="account-card guest-card hidden">
+              <span class="account-avatar guest-avatar" aria-hidden="true">GU</span>
+              <div class="account-identity">
+                <strong>Guest</strong>
+                <span class="account-handle">Not signed in</span>
+                <span class="account-stats">Matches are not saved to the ranking</span>
               </div>
-
-              <form id="signin-form" class="auth-form" novalidate>
-                <label class="field">
-                  <span class="field-label">Username</span>
-                  <input
-                    id="signin-username"
-                    type="text"
-                    maxlength="16"
-                    autocomplete="username"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    placeholder="miner_name"
-                  />
-                </label>
-                <label class="field">
-                  <span class="field-label">Password</span>
-                  <input
-                    id="signin-password"
-                    type="password"
-                    maxlength="64"
-                    autocomplete="current-password"
-                    placeholder="••••••"
-                  />
-                </label>
-                <button id="signin-button" class="btn btn-secondary" type="submit">
-                  Sign in
-                </button>
-                <p id="signin-message" class="form-message" role="alert"></p>
-              </form>
-
-              <form id="register-form" class="auth-form hidden" novalidate>
-                <label class="field">
-                  <span class="field-label">Username · 3–16 letters, numbers, _</span>
-                  <input
-                    id="register-username"
-                    type="text"
-                    maxlength="16"
-                    autocomplete="username"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    placeholder="miner_name"
-                  />
-                </label>
-                <label class="field">
-                  <span class="field-label">Call sign shown in the mine</span>
-                  <input
-                    id="register-name"
-                    type="text"
-                    maxlength="20"
-                    autocomplete="nickname"
-                    spellcheck="false"
-                    placeholder="MINER 01"
-                  />
-                </label>
-                <label class="field">
-                  <span class="field-label">Password · min 6 characters</span>
-                  <input
-                    id="register-password"
-                    type="password"
-                    maxlength="64"
-                    autocomplete="new-password"
-                    placeholder="••••••"
-                  />
-                </label>
-                <label class="field">
-                  <span class="field-label">Confirm password</span>
-                  <input
-                    id="register-confirm"
-                    type="password"
-                    maxlength="64"
-                    autocomplete="new-password"
-                    placeholder="••••••"
-                  />
-                </label>
-                <button id="register-button" class="btn btn-secondary" type="submit">
-                  Create account
-                </button>
-                <p id="register-message" class="form-message" role="alert"></p>
-              </form>
-
-              <p id="auth-flash" class="form-message" role="status"></p>
-
-              <div id="guest-switch" class="guest-switch">
-                <span class="guest-switch-label">No account yet?</span>
-                <button id="guest-start-button" class="btn btn-ghost btn-small" type="button">
-                  Continue as guest
-                </button>
-              </div>
-              <p id="account-guest-note" class="account-guest-note">
-                A guest only needs a call sign and a room code. Guest matches are not saved to
-                the ranking.
-              </p>
-              <button id="guest-back-button" class="btn btn-ghost btn-small hidden" type="button">
-                Sign in or register
+              <button id="guest-signin-button" class="btn btn-ghost btn-small" type="button">
+                Sign in
               </button>
             </div>
-
-            <label class="field">
-              <span class="field-label">Call sign</span>
-              <input
-                id="name-input"
-                type="text"
-                maxlength="16"
-                placeholder="MINER"
-                autocomplete="nickname"
-                spellcheck="false"
-              />
-            </label>
 
             <button id="create-btn" class="btn btn-primary" type="button">
               <span>Create room</span>

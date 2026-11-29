@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -8,6 +8,7 @@ import { io as createClient } from 'socket.io-client';
 
 import { CONFIG } from '../shared/config.js';
 import { createGameServer } from '../server/index.js';
+import { JsonSessionStore } from '../server/session-store.js';
 import { createUserStore, hashPassword, verifyPassword, validateRegistration } from '../server/users.js';
 
 const fastConfig = (overrides = {}) => ({
@@ -87,7 +88,13 @@ test('registration validation rejects bad input with a usable message', () => {
     validateRegistration({ username: 'has space', name: 'A', password: 'longenough' }).ok,
     false,
   );
-  assert.equal(validateRegistration({ username: 'tony', name: '', password: 'longenough' }).ok, false);
+  const noCallSign = validateRegistration({
+    username: 'tony',
+    name: '',
+    password: 'longenough',
+  });
+  assert.equal(noCallSign.ok, true, 'the call sign defaults to the username');
+  assert.equal(noCallSign.name, 'tony');
   assert.equal(validateRegistration({ username: 'tony', name: 'T', password: 'short' }).ok, false);
   assert.equal(
     validateRegistration({ username: 'tony', name: 'T', password: 'x'.repeat(65) }).ok,
@@ -169,8 +176,29 @@ test('a corrupt users file is backed up instead of crashing the server', () => {
   const dir = makeDataDir();
   try {
     const file = path.join(dir, 'users.json');
-    const store = createUserStore({ file });
+    writeFileSync(file, '{ this is not valid json');
+    const store = createUserStore({ file, clock: () => 1234 });
     assert.equal(store.count(), 0);
+    assert.ok(existsSync(`${file}.corrupt-1234`), 'the broken file is kept for inspection');
+    assert.equal(createUserStore({ file }).count(), 0, 'the store starts clean after backup');
+  } finally {
+    cleanupDir(dir);
+  }
+});
+
+test('a corrupt sessions file is backed up instead of failing to start', () => {
+  const dir = makeDataDir();
+  try {
+    const file = path.join(dir, 'sessions.json');
+    writeFileSync(file, '{ not valid json');
+    const store = new JsonSessionStore({ file, clock: () => 1234 });
+    let count;
+    store.length((error, value) => {
+      assert.ifError(error);
+      count = value;
+    });
+    assert.equal(count, 0);
+    assert.ok(existsSync(`${file}.corrupt-1234`));
   } finally {
     cleanupDir(dir);
   }
@@ -207,7 +235,7 @@ test('register, validate, sign out and sign in over HTTP with a real session coo
 
     assert.equal((await get(port, '/validate')).status, 401, 'no cookie, no session');
 
-    const signedOut = await get(port, '/signout', cookie);
+    const signedOut = await post(port, '/signout', {}, cookie);
     assert.equal((await signedOut.json()).ok, true);
     assert.equal((await get(port, '/validate', cookie)).status, 401);
 
@@ -232,6 +260,38 @@ test('register, validate, sign out and sign in over HTTP with a real session coo
     assert.equal(rankingBody.ranking[0].matches, 0);
   } finally {
     await server.close();
+    cleanupDir(dir);
+  }
+});
+
+test('a signed-in session survives a server restart', async () => {
+  const dir = makeDataDir();
+  try {
+    let server = createGameServer({ config: fastConfig(), dataDir: dir });
+    let port = await server.listen(0);
+    let cookie;
+    try {
+      const registered = await post(port, '/register', {
+        username: 'restart',
+        password: 'secret1',
+      });
+      assert.equal(registered.status, 200);
+      cookie = readCookie(registered);
+      assert.ok(cookie, 'registration signs the player in');
+    } finally {
+      await server.close();
+    }
+
+    server = createGameServer({ config: fastConfig(), dataDir: dir });
+    port = await server.listen(0);
+    try {
+      const validated = await get(port, '/validate', cookie);
+      assert.equal(validated.status, 200, 'the file-backed session survives a restart');
+      assert.equal((await validated.json()).user.username, 'restart');
+    } finally {
+      await server.close();
+    }
+  } finally {
     cleanupDir(dir);
   }
 });
@@ -291,6 +351,60 @@ test('a signed-in player has their seat and stats recorded after a match', async
     assert.ok(row, 'the signed-in player appears in the ranking');
     assert.equal(row.matches, 1);
     assert.equal(row.wins + row.losses + row.draws, 1);
+    assert.equal(body.ranking.length, 1, 'the guest seat is not recorded');
+  } finally {
+    for (const socket of sockets) socket.disconnect();
+    await server.close();
+    cleanupDir(dir);
+  }
+});
+
+test('one account cannot occupy both seats in the same room', async () => {
+  const dir = makeDataDir();
+  const server = createGameServer({ config: fastConfig(), dataDir: dir });
+  const port = await server.listen(0);
+  const sockets = [];
+  try {
+    const registered = await post(port, '/register', {
+      username: 'solo',
+      password: 'secret1',
+    });
+    const cookie = readCookie(registered);
+    assert.ok(cookie);
+
+    const connect = async (signedIn) => {
+      const client = createClient(`http://127.0.0.1:${port}`, {
+        autoConnect: false,
+        reconnection: false,
+        forceNew: true,
+        transports: ['websocket'],
+        ...(signedIn ? { extraHeaders: { Cookie: cookie } } : {}),
+      });
+      sockets.push(client);
+      const ready = waitFor(client, 'connect');
+      client.connect();
+      await ready;
+      return client;
+    };
+
+    const first = await connect(true);
+    const second = await connect(true);
+    const created = await ackFor(first, 'room:create', {});
+    assert.equal(created.ok, true);
+    assert.equal(created.name, 'solo', 'the username doubles as the call sign');
+
+    const blocked = await ackFor(second, 'room:join', { code: created.code });
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.error, 'account');
+
+    // Choosing guest mode is an explicit opt-out of the cookie identity, so
+    // the same browser can take the other seat without double-counting stats.
+    const guestJoined = await ackFor(second, 'room:join', {
+      code: created.code,
+      guest: true,
+    });
+    assert.equal(guestJoined.ok, true, 'guest mode ignores the signed-in cookie');
+    assert.equal(guestJoined.name, 'Guest');
   } finally {
     for (const socket of sockets) socket.disconnect();
     await server.close();

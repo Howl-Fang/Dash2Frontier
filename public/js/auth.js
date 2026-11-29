@@ -1,22 +1,19 @@
-// Account UI: register / sign in / sign out on the home screen, plus the
-// Frontier ranking table shown on the home screen and on the result screen.
+// Account UI: the sign-in gate, the account card, and the Frontier ranking.
 //
 // The server keeps the session in an HTTP-only cookie, so this module never
-// stores credentials or tokens in JavaScript state. On a successful sign-in or
-// sign-out the page reloads: the Socket.IO handshake then carries the new
-// session, which is how a seat gets attributed to an account.
+// stores credentials or tokens in JavaScript state. Identity changes are
+// reported to main.js through callbacks: it owns screen switching and the
+// Socket.IO connection (which must reconnect so the handshake carries the new
+// session).
 
-const FLASH_KEY = 'd2f:auth-flash';
-const GUEST_KEY = 'd2f:guest-mode';
-const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,16}$/;
-const PASSWORD_MIN = 6;
-const NAME_MAX = 20;
+import { PASSWORD_MIN, USERNAME_PATTERN } from '/shared/auth-rules.js';
 
 let currentUser = null;
-let changeHandler = null;
-let guestHandler = null;
-let guestMode = false;
+let handlers = {};
 let authMode = 'signin';
+// Set when the player acts before the initial /validate request settles, so a
+// slow reply cannot overwrite the choice they just made.
+let actionTaken = false;
 const rankingTargets = new Set();
 
 const $ = (id) => document.getElementById(id);
@@ -44,148 +41,95 @@ export function isSignedIn() {
   return Boolean(currentUser);
 }
 
-function setMessage(el, text, tone = 'error') {
-  if (!el) return;
-  el.textContent = text || '';
-  el.classList.toggle('is-success', tone === 'success');
-  el.classList.toggle('is-info', tone === 'info');
+function setMessage(element, text, tone = 'error') {
+  if (!element) return;
+  element.textContent = text || '';
+  element.classList.toggle('is-success', tone === 'success');
+  element.classList.toggle('is-info', tone === 'info');
 }
 
-function setBusy(button, busy, idleLabel) {
+function setBusy(button, busy) {
   if (!button) return;
   button.disabled = busy;
   if (busy) {
-    button.dataset.idle = button.textContent;
+    button.dataset.idleHtml = button.innerHTML;
     button.textContent = 'Working…';
-  } else {
-    button.textContent = idleLabel || button.dataset.idle || button.textContent;
+  } else if (button.dataset.idleHtml) {
+    button.innerHTML = button.dataset.idleHtml;
+    delete button.dataset.idleHtml;
   }
 }
 
-function flash(message) {
-  try {
-    sessionStorage.setItem(FLASH_KEY, message);
-  } catch {
-    /* private mode: no flash, no problem */
-  }
-}
-
-function takeFlash() {
-  try {
-    const value = sessionStorage.getItem(FLASH_KEY);
-    if (value) sessionStorage.removeItem(FLASH_KEY);
-    return value;
-  } catch {
-    return null;
+function clearPasswords() {
+  for (const id of ['signin-password', 'register-password', 'register-confirm']) {
+    const input = $(id);
+    if (input) input.value = '';
   }
 }
 
 function showAuthMode(mode, { focus = false } = {}) {
   authMode = mode === 'register' ? 'register' : 'signin';
-  applyAuthVisibility();
+  const register = authMode === 'register';
+  $('signin-form')?.classList.toggle('hidden', register);
+  $('register-form')?.classList.toggle('hidden', !register);
+  $('auth-link-register')?.classList.toggle('hidden', register);
+  $('auth-link-signin')?.classList.toggle('hidden', !register);
   setMessage($('signin-message'), '');
   setMessage($('register-message'), '');
   if (focus) {
-    (authMode === 'signin' ? $('signin-username') : $('register-username'))?.focus({
+    (register ? $('register-username') : $('signin-username'))?.focus({
       preventScroll: true,
     });
   }
 }
 
-/**
- * Toggle between "sign in / register" and "continue as guest".
- * Guest mode collapses the forms so the call sign and Create Room are the first
- * thing a player sees, which is how the room-code pairing flows best.
- */
-export function setGuestMode(on, { focus = false } = {}) {
-  guestMode = Boolean(on);
-  try {
-    sessionStorage.setItem(GUEST_KEY, guestMode ? '1' : '0');
-  } catch {
-    /* private mode: the choice just does not survive a refresh */
-  }
-  applyAuthVisibility();
-  if (guestMode) {
-    setMessage($('signin-message'), '');
-    setMessage($('register-message'), '');
-    if (focus) $('name-input')?.focus({ preventScroll: true });
-  } else if (focus) {
-    $('signin-username')?.focus({ preventScroll: true });
-  }
-  if (typeof guestHandler === 'function') guestHandler(guestMode);
-}
-
-function applyAuthVisibility() {
-  const guest = guestMode;
-  $('auth-tabs')?.classList.toggle('hidden', guest);
-  $('signin-form')?.classList.toggle('hidden', guest || authMode !== 'signin');
-  $('register-form')?.classList.toggle('hidden', guest || authMode !== 'register');
-  $('guest-switch')?.classList.toggle('hidden', guest);
-  $('guest-back-button')?.classList.toggle('hidden', !guest);
-  $('account-guest-note')?.classList.toggle('hidden', !guest);
-  $('account-signed-out')?.classList.toggle('is-guest', guest);
-
-  for (const [tab, active] of [
-    [$('auth-tab-signin'), !guest && authMode === 'signin'],
-    [$('auth-tab-register'), !guest && authMode === 'register'],
-  ]) {
-    if (!tab) continue;
-    tab.classList.toggle('is-active', active);
-    tab.setAttribute('aria-selected', active ? 'true' : 'false');
-  }
-}
-
+/** Fill the signed-in account card. The caller controls which card is shown. */
 function renderAccount(user) {
   currentUser = user;
-  const signedOut = $('account-signed-out');
-  const signedIn = $('account-signed-in');
+  if (!user) return;
+
   const nameEl = $('account-name');
   const userEl = $('account-username');
   const avatarEl = $('account-avatar');
+  const detail = $('account-stats');
 
-  if (user) {
-    // A signed-in player never needs the guest view.
-    guestMode = false;
-    try {
-      sessionStorage.removeItem(GUEST_KEY);
-    } catch {
-      /* ignore */
-    }
-  }
-  applyAuthVisibility();
-
-  signedOut?.classList.toggle('hidden', Boolean(user));
-  signedIn?.classList.toggle('hidden', !user);
-
-  if (user) {
-    if (nameEl) nameEl.textContent = user.name;
-    if (userEl) userEl.textContent = `@${user.username}`;
-    if (avatarEl) avatarEl.textContent = user.name.slice(0, 2).toUpperCase();
+  if (nameEl) nameEl.textContent = user.name;
+  if (userEl) userEl.textContent = `@${user.username}`;
+  if (avatarEl) avatarEl.textContent = user.name.slice(0, 2).toUpperCase();
+  if (detail) {
     const stats = user.stats ?? {};
-    const detail = $('account-stats');
-    if (detail) {
-      const matches = Number(stats.matches) || 0;
-      const wins = Number(stats.wins) || 0;
-      detail.textContent = matches
-        ? `${matches} match${matches === 1 ? '' : 'es'} · ${wins} win${wins === 1 ? '' : 's'}`
-        : 'No matches played yet';
-    }
-    // The account owns the call sign; keep the field in sync and read-only.
-    const nameInput = $('name-input');
-    if (nameInput) {
-      nameInput.value = user.name;
-      nameInput.readOnly = true;
-      nameInput.classList.add('is-locked');
-    }
-  } else {
-    const nameInput = $('name-input');
-    if (nameInput) {
-      nameInput.readOnly = false;
-      nameInput.classList.remove('is-locked');
-    }
+    const matches = Number(stats.matches) || 0;
+    const wins = Number(stats.wins) || 0;
+    detail.textContent = matches
+      ? `${matches} match${matches === 1 ? '' : 'es'} · ${wins} win${wins === 1 ? '' : 's'}`
+      : 'No matches played yet';
   }
+}
 
-  if (typeof changeHandler === 'function') changeHandler(user);
+/** Reset the sign-in gate and optionally show a status line. */
+export function showAuthScreen({ message = '', focus = true, resetMode = true } = {}) {
+  renderAccount(null);
+  // A slow /validate response must not knock the player out of the register
+  // form they already opened.
+  if (resetMode) showAuthMode('signin');
+  // The submit buttons may still be disabled from a completed attempt.
+  setBusy($('signin-button'), false);
+  setBusy($('register-button'), false);
+  clearPasswords();
+  setMessage($('auth-flash'), message, message ? 'info' : 'error');
+  if (focus) {
+    const target = authMode === 'register' ? $('register-username') : $('signin-username');
+    target?.focus({ preventScroll: true });
+  }
+}
+
+function completeSignIn(user) {
+  actionTaken = true;
+  renderAccount(user);
+  clearPasswords();
+  setMessage($('signin-message'), '');
+  setMessage($('register-message'), '');
+  if (typeof handlers.onUser === 'function') handlers.onUser(user, { restored: false });
 }
 
 function wireForm({ formId, buttonId, messageId, submit, validate }) {
@@ -195,26 +139,24 @@ function wireForm({ formId, buttonId, messageId, submit, validate }) {
     event.preventDefault();
     const button = $(buttonId);
     const message = $(messageId);
+    if (button?.disabled) return;
     const problem = validate();
     if (problem) {
       setMessage(message, problem);
       return;
     }
+    actionTaken = true;
     setMessage(message, '');
     setBusy(button, true);
     try {
       const result = await submit();
-      if (!result.ok) {
+      if (!result.ok || !result.user) {
         setMessage(message, result.error || 'That did not work. Try again.');
         setBusy(button, false);
         return;
       }
-      flash(
-        formId === 'register-form'
-          ? `Account created — welcome, ${result.user?.name ?? 'miner'}.`
-          : `Signed in as ${result.user?.name ?? 'miner'}.`,
-      );
-      window.location.reload();
+      setBusy(button, false);
+      completeSignIn(result.user);
     } catch (error) {
       setMessage(message, String(error?.message || error));
       setBusy(button, false);
@@ -222,24 +164,50 @@ function wireForm({ formId, buttonId, messageId, submit, validate }) {
   });
 }
 
-/** Wire the account panel and resolve the current session. */
-export async function initAuth({ onUserChange, onGuestMode } = {}) {
-  changeHandler = onUserChange ?? null;
-  guestHandler = onGuestMode ?? null;
-
-  authMode = 'signin';
+async function continueAsGuest() {
+  actionTaken = true;
+  // Choosing guest must also drop any stale signed-in session, otherwise the
+  // next socket handshake would still attribute the seat to that account.
   try {
-    guestMode = sessionStorage.getItem(GUEST_KEY) === '1';
+    await fetch('/signout', { method: 'POST' });
   } catch {
-    guestMode = false;
+    /* offline: the reconnect below is still the best we can do */
   }
+  renderAccount(null);
+  if (typeof handlers.onGuest === 'function') handlers.onGuest();
+}
 
-  $('auth-tab-signin')?.addEventListener('click', () => showAuthMode('signin', { focus: true }));
-  $('auth-tab-register')?.addEventListener('click', () =>
-    showAuthMode('register', { focus: true }),
-  );
-  $('guest-start-button')?.addEventListener('click', () => setGuestMode(true, { focus: true }));
-  $('guest-back-button')?.addEventListener('click', () => setGuestMode(false, { focus: true }));
+async function signOut() {
+  actionTaken = true;
+  try {
+    await fetch('/signout', { method: 'POST' });
+  } catch {
+    /* The UI still returns to the gate; the reconnect decides the rest. */
+  }
+  renderAccount(null);
+  if (typeof handlers.onSignedOut === 'function') {
+    handlers.onSignedOut({ initial: false, message: 'Signed out.' });
+  }
+}
+
+/** Wire the gate and resolve the current session. */
+export async function initAuth({ onUser, onGuest, onSignedOut } = {}) {
+  handlers = { onUser, onGuest, onSignedOut };
+  actionTaken = false;
+
+  $('auth-link-register')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    showAuthMode('register', { focus: true });
+  });
+  $('auth-link-signin')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    showAuthMode('signin', { focus: true });
+  });
+  $('auth-link-guest')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    continueAsGuest();
+  });
+  $('signout-button')?.addEventListener('click', () => signOut());
 
   wireForm({
     formId: 'signin-form',
@@ -265,14 +233,11 @@ export async function initAuth({ onUserChange, onGuestMode } = {}) {
     messageId: 'register-message',
     validate: () => {
       const username = $('register-username')?.value.trim() ?? '';
-      const name = $('register-name')?.value.trim() ?? '';
       const password = $('register-password')?.value ?? '';
       const confirm = $('register-confirm')?.value ?? '';
       if (!USERNAME_PATTERN.test(username)) {
         return 'Username must be 3–16 letters, numbers or underscores.';
       }
-      if (!name) return 'Enter the call sign shown in the mine.';
-      if (name.length > NAME_MAX) return `Call sign must be at most ${NAME_MAX} characters.`;
       if (password.length < PASSWORD_MIN) {
         return `Password must be at least ${PASSWORD_MIN} characters.`;
       }
@@ -282,21 +247,8 @@ export async function initAuth({ onUserChange, onGuestMode } = {}) {
     submit: () =>
       postJson('/register', {
         username: $('register-username')?.value.trim() ?? '',
-        name: $('register-name')?.value.trim() ?? '',
         password: $('register-password')?.value ?? '',
       }),
-  });
-
-  $('signout-button')?.addEventListener('click', async () => {
-    const button = $('signout-button');
-    setBusy(button, true);
-    try {
-      await fetch('/signout');
-    } catch {
-      /* reloading anyway keeps the UI honest */
-    }
-    flash('Signed out.');
-    window.location.reload();
   });
 
   showAuthMode('signin');
@@ -309,20 +261,20 @@ export async function initAuth({ onUserChange, onGuestMode } = {}) {
       user = data.user ?? null;
     }
   } catch {
-    /* offline: behave as a guest */
+    /* offline: behave as a guest until the player picks an option */
   }
 
-  renderAccount(user);
+  // The player may have signed in, registered, or chosen guest while the
+  // request was in flight; their action wins.
+  if (actionTaken) return user;
 
-  const message = takeFlash();
-  if (message) {
-    const target = user ? $('account-flash') : $('auth-flash');
-    if (target) {
-      target.textContent = message;
-      target.classList.add('is-success');
-      window.setTimeout(() => {
-        target.textContent = '';
-      }, 6000);
+  if (user) {
+    renderAccount(user);
+    if (typeof handlers.onUser === 'function') handlers.onUser(user, { restored: true });
+  } else {
+    renderAccount(null);
+    if (typeof handlers.onSignedOut === 'function') {
+      handlers.onSignedOut({ initial: true, message: '' });
     }
   }
 
@@ -372,10 +324,14 @@ function buildRankingTable(container, rows, { highlight, limit }) {
     miner.className = 'ranking-miner';
     const name = document.createElement('strong');
     name.textContent = row.name;
-    const handle = document.createElement('span');
-    handle.className = 'ranking-handle';
-    handle.textContent = `@${row.username}`;
-    miner.append(name, handle);
+    miner.append(name);
+    // New accounts use the username as the call sign; do not print it twice.
+    if (row.name !== row.username) {
+      const handle = document.createElement('span');
+      handle.className = 'ranking-handle';
+      handle.textContent = `@${row.username}`;
+      miner.append(handle);
+    }
     if (row.username === highlight) {
       const you = document.createElement('span');
       you.className = 'ranking-you';
@@ -407,6 +363,10 @@ export async function renderRanking(container, { highlight, limit = 10 } = {}) {
     highlight: highlight ?? currentUser?.username ?? null,
     limit,
   };
+  // Re-rendering the same table must not grow the target set forever.
+  for (const target of rankingTargets) {
+    if (target.container === container) rankingTargets.delete(target);
+  }
   rankingTargets.add({ container, options });
   container.classList.add('is-loading');
   try {
@@ -421,6 +381,21 @@ export async function renderRanking(container, { highlight, limit = 10 } = {}) {
     container.append(failed);
   } finally {
     container.classList.remove('is-loading');
+  }
+}
+
+/** Pull the latest stats into the account card (called when returning to menu). */
+export async function refreshAccount() {
+  if (!currentUser) return null;
+  try {
+    const response = await fetch('/validate');
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (!data.user) return null;
+    renderAccount(data.user);
+    return data.user;
+  } catch {
+    return null;
   }
 }
 

@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 
+import { NAME_MAX } from '../shared/auth-rules.js';
 import { CONFIG, DIRECTIONS, SKILLS } from '../shared/config.js';
 import { Game } from './game.js';
 import { generateMap } from './map.js';
@@ -12,8 +13,8 @@ function cleanName(raw) {
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 16);
-  return name || 'Miner';
+    .slice(0, NAME_MAX);
+  return name || 'Guest';
 }
 
 /** Room codes are 5 digits. Non-numeric characters are ignored, so a pasted
@@ -48,7 +49,7 @@ export class RoomManager {
     return this.rooms.size;
   }
 
-  createRoom(socket, rawName) {
+  createRoom(socket, rawName, asGuest = false) {
     if (this.#roomForSocket(socket)) {
       return { ok: false, error: 'room', message: 'You are already in a room.' };
     }
@@ -58,7 +59,9 @@ export class RoomManager {
 
     const code = this.#newCode();
     const token = randomUUID();
-    const account = this.#accountFor(socket);
+    // A client that chose "continue as guest" is anonymous even if the browser
+    // still carries a signed-in cookie.
+    const account = asGuest ? null : this.#accountFor(socket);
     const name = cleanName(account?.name || rawName);
     const player = {
       index: 0,
@@ -91,7 +94,7 @@ export class RoomManager {
     return { ok: true, code, token, you: 0, name };
   }
 
-  joinRoom(socket, rawCode, rawName) {
+  joinRoom(socket, rawCode, rawName, asGuest = false) {
     if (this.#roomForSocket(socket)) {
       return { ok: false, error: 'room', message: 'You are already in a room.' };
     }
@@ -111,11 +114,22 @@ export class RoomManager {
       return { ok: false, error: 'full', message: 'That room is full.' };
     }
 
+    const account = asGuest ? null : this.#accountFor(socket);
+    // One account cannot sit in both seats: that would record the same match
+    // twice and let a single player farm the ranking.
+    if (account?.username && this.#accountSeated(room, account.username)) {
+      return {
+        ok: false,
+        error: 'account',
+        message: 'That account is already playing in this room. Sign out and join as a guest.',
+      };
+    }
+
     const player = {
       index: seat,
       token: randomUUID(),
-      name: cleanName(this.#accountFor(socket)?.name || rawName),
-      account: this.#accountFor(socket)?.username ?? null,
+      name: cleanName(account?.name || rawName),
+      account: account?.username ?? null,
       socketId: socket.id,
       connected: true,
     };
@@ -133,7 +147,7 @@ export class RoomManager {
     return { ok: true, code, token: player.token, you: seat, name: player.name };
   }
 
-  resumeRoom(socket, rawCode, rawToken) {
+  resumeRoom(socket, rawCode, rawToken, asGuest = false) {
     const code = normalizeCode(rawCode, this.config.roomCodeLength);
     const room = this.rooms.get(code);
     if (!room) {
@@ -149,11 +163,18 @@ export class RoomManager {
     }
 
     const player = room.players[seat];
-    const account = this.#accountFor(socket);
-    if (account?.username) {
-      player.account = account.username;
-      player.name = cleanName(account.name);
+    const account = asGuest ? null : this.#accountFor(socket);
+    if (account?.username && this.#accountSeated(room, account.username, seat)) {
+      return {
+        ok: false,
+        error: 'account',
+        message: 'That account is already playing in this room.',
+      };
     }
+    // The connection's current identity owns the seat for this match. A guest
+    // resuming a seat therefore stops that seat writing to the ranking.
+    player.account = account?.username ?? null;
+    player.name = cleanName(account?.name || 'Guest');
     if (player.socketId && player.socketId !== socket.id) {
       const previousSocket = this.io.sockets.sockets.get(player.socketId);
       // Replace the stale connection before disconnecting it, so its close
@@ -353,6 +374,13 @@ export class RoomManager {
     const account = socket.data?.account;
     if (!account || typeof account.username !== 'string') return null;
     return account;
+  }
+
+  /** Is this account already occupying a seat other than `exceptIndex`? */
+  #accountSeated(room, username, exceptIndex = -1) {
+    return room.players.some(
+      (player) => player && player.index !== exceptIndex && player.account === username,
+    );
   }
 
   /**

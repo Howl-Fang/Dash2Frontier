@@ -12,6 +12,8 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { NAME_MAX, PASSWORD_MAX, PASSWORD_MIN, USERNAME_PATTERN } from '../shared/auth-rules.js';
+
 const SCRYPT_PARAMS = Object.freeze({
   N: 16_384,
   r: 8,
@@ -19,11 +21,6 @@ const SCRYPT_PARAMS = Object.freeze({
   keylen: 64,
   maxmem: 64 * 1024 * 1024,
 });
-
-const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,16}$/;
-const NAME_MAX = 20;
-const PASSWORD_MIN = 6;
-const PASSWORD_MAX = 64;
 
 const emptyStats = () => ({
   matches: 0,
@@ -103,7 +100,9 @@ const stripControls = (value) =>
 /** Validate a registration payload. Returns { ok: true } or { ok: false, error }. */
 export function validateRegistration({ username, name, password } = {}) {
   const user = String(username ?? '').trim();
-  const display = stripControls(name);
+  // The call sign is optional now: by default the username is also the name
+  // shown in the mine, so registering only asks for credentials.
+  const display = stripControls(name) || user;
   const pass = String(password ?? '');
 
   if (!user) return { ok: false, error: 'Enter a username.' };
@@ -114,7 +113,6 @@ export function validateRegistration({ username, name, password } = {}) {
       field: 'username',
     };
   }
-  if (!display) return { ok: false, error: 'Enter a call sign.', field: 'name' };
   if (display.length > NAME_MAX) {
     return { ok: false, error: `Call sign must be at most ${NAME_MAX} characters.`, field: 'name' };
   }
@@ -188,7 +186,8 @@ export function createUserStore({ file, clock = () => Date.now() } = {}) {
       2,
     );
     const tmp = `${filePath}.${process.pid}.tmp`;
-    writeFileSync(tmp, payload);
+    // Password hashes live here; keep the account file owner-only.
+    writeFileSync(tmp, payload, { mode: 0o600 });
     renameSync(tmp, filePath);
   }
 

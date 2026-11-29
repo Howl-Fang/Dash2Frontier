@@ -1,3 +1,10 @@
 node_modules/
 .DS_Store
 *.log
+
+# Runtime data: generated on the machine that runs the server.
+data/users.json
+data/users.json.corrupt-*
+data/sessions.json
+data/sessions.json.corrupt-*
+data/session-secret.txt

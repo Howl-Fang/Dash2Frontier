@@ -2951,7 +2951,7 @@ input:focus-visible {
   }
 }
 
-/* ©¤©¤ Accounts and ranking ©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤©¤ */
+/* â”€â”€ Accounts, gate and ranking â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 .account-card {
   display: grid;
@@ -3010,49 +3010,6 @@ input:focus-visible {
   text-transform: uppercase;
 }
 
-.account-guest-block {
-  display: grid;
-  gap: 11px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  background: rgba(5, 7, 11, 0.32);
-}
-
-.auth-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.auth-tab {
-  padding: 8px 10px;
-  border-radius: 1px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  transition:
-    color 0.14s var(--ease),
-    background 0.14s var(--ease);
-}
-
-.auth-tab:hover {
-  color: var(--ink-dim);
-}
-
-.auth-tab.is-active {
-  background: var(--amber-soft);
-  color: var(--amber);
-}
-
 .auth-form {
   display: grid;
   gap: 10px;
@@ -3071,19 +3028,6 @@ input:focus-visible {
 
 .auth-form .form-message.is-success {
   color: var(--p1);
-}
-
-.account-guest-note {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.field input.is-locked {
-  border-color: rgba(245, 196, 81, 0.22);
-  color: var(--amber);
-  cursor: not-allowed;
 }
 
 .ranking-panel {
@@ -3231,35 +3175,111 @@ input:focus-visible {
   }
 }
 
-.guest-switch {
+/* â”€â”€ Account gate â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+
+.screen-auth {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 2px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  justify-content: center;
+  padding: clamp(26px, 5vh, 56px) clamp(16px, 4vw, 40px) 28px;
 }
 
-.guest-switch-label {
+.auth-shell {
+  display: grid;
+  gap: clamp(20px, 3.5vh, 32px);
+  width: min(560px, 100%);
+}
+
+.auth-brand .eyebrow {
+  margin-bottom: 12px;
+}
+
+.auth-logo {
+  font-size: clamp(52px, 8vw, 92px);
+}
+
+.auth-brand .tagline {
+  max-width: 500px;
+  margin-top: 14px;
+}
+
+.auth-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.auth-hint {
+  margin: -4px 0 0;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 9px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
 }
 
-.account-guest-block.is-guest {
-  border-color: rgba(75, 224, 208, 0.3);
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.auth-link {
+  color: var(--amber);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: color 0.14s var(--ease);
+}
+
+.auth-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-link-guest {
+  color: var(--p1);
+}
+
+.auth-link-guest:hover {
+  color: var(--p1-bright);
+}
+
+.auth-guest-note {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+}
+
+.auth-panel .form-message {
+  margin-top: 0;
+}
+
+.guest-card {
+  border-color: rgba(75, 224, 208, 0.24);
   background:
     linear-gradient(135deg, rgba(75, 224, 208, 0.08), transparent 62%),
-    rgba(5, 7, 11, 0.32);
+    rgba(5, 7, 11, 0.45);
 }
 
-.account-guest-block.is-guest .account-guest-note {
-  color: var(--ink-dim);
-  font-size: 11.5px;
+.guest-avatar {
+  border-color: var(--p1);
+  background: var(--p1-soft);
+  color: var(--p1);
 }
 
-#guest-back-button {
-  justify-self: start;
+@media (max-width: 560px) {
+  .auth-links {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

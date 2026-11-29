@@ -194,10 +194,10 @@ Dash2Frontier 是一款双人实时挖掘竞速网页游戏。两名玩家从同
 
 ## 9.5 账号、战绩与排行榜
 
-- **注册**：`POST /register`，字段为 username（3–16 位 `\w`）、name（call sign，≤20 字）与 password（6–64 位）。服务端依次校验空值、用户名格式、长度与重名，返回可直接展示的错误文案；成功后直接建立登录态，减少演示步骤。
+- **注册**：`POST /register`，字段为 username（3–16 位 `\w`）与 password（6–64 位）；用户名同时作为矿道里的 call sign（`name` 仍可作为兼容字段传入，省略时默认等于 username）。服务端依次校验空值、用户名格式、长度与重名，返回可直接展示的错误文案；成功后直接建立登录态，减少演示步骤。
 - **登录**：`POST /signin`，错误用户名与错误密码返回同一条「Incorrect username or password」，避免暴露账号是否存在；登录成功后 `session.regenerate()` 换发新的 session id，防止会话固定攻击。
-- **会话**：`express-session` + HTTP-only cookie（`sameSite=lax`，7 天，滚动续期）。Socket.IO 握手通过 `io.engine.use(session)` 共享同一会话，因此座位与账号天然绑定，不额外下发令牌。
-- **访客**：不登录也能开局；座位记录为 `account = null`，结算不会写入任何账号。
+- **会话**：`express-session` + HTTP-only cookie（`sameSite=lax`，7 天，滚动续期），session 数据由 `server/session-store.js` 以原子写持久化到 `data/sessions.json`，服务端重启后登录态仍然有效。Socket.IO 握手通过 `io.engine.use(session)` 共享同一会话，因此座位与账号天然绑定，不额外下发令牌。
+- **访客**：登录页点 **Continue as guest** 即可开局，不需要用户名，显示为 **Guest**；座位记录为 `account = null`，结算不会写入任何账号。同一账号不能同时占两个座位。
 - **口令存储**：Node 内置 `crypto.scrypt`，salt 16 字节，N=16384 / r=8 / p=1 / keylen 64，格式 `scrypt$N$r$p$salt$key`；比较使用 `timingSafeEqual`。未使用 argon2/bcrypt，避免评分机上 `npm install` 触发原生编译的风险。
 - **战绩**：每局结束由服务端在 `#recordResult` 写入双方账号（场次、胜/负/平、最快破门毫秒、累计方块/技能/移动格、最佳进度、最近一次对局时间），客户端无法伪造。
 - **排行榜**：排序键为 胜场 → 胜率 → 最快破门 → 挖掘量 → 用户名；首页与结算页各展示 Top 10，登录玩家高亮。接口 `GET /api/ranking?limit=n` 只读。
@@ -233,7 +233,7 @@ Dash2Frontier 是一款双人实时挖掘竞速网页游戏。两名玩家从同
 - 幸运方块抽取、多格簇同时触发、目标规则、免疫、各类状态倍率
 - 作弊模式、开发者菜单、考试判定、QTE 衰减进度环
 - 房间创建/加入/重连/重开/作弊事件、考试题目只随事件下发
-- 账号：scrypt 哈希/校验、注册校验与重名、会话注册-校验-登出-登录全流程、排行榜排序、损坏账号文件的恢复、登录玩家结算后战绩落库
+- 账号：scrypt 哈希/校验、注册校验与重名、会话注册-校验-登出-登录全流程、登录态跨服务器重启恢复、同账号双座拒绝、排行榜排序、真实损坏账号文件的恢复、登录玩家结算后战绩落库、访客不写战绩
 
 ## 13. 后续可扩展
 

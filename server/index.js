@@ -9,6 +9,7 @@ import { Server } from 'socket.io';
 import { CONFIG } from '../shared/config.js';
 import { createAuthRouter, createSessionMiddleware, loadSessionSecret } from './auth.js';
 import { RoomManager } from './room.js';
+import { JsonSessionStore } from './session-store.js';
 import { createUserStore } from './users.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -24,8 +25,10 @@ export function createGameServer({ config = {}, dataDir = path.join(ROOT, 'data'
   app.disable('x-powered-by');
 
   const store = createUserStore({ file: path.join(dataDir, 'users.json') });
+  const sessionStore = new JsonSessionStore({ file: path.join(dataDir, 'sessions.json') });
   const sessionMiddleware = createSessionMiddleware({
     secret: loadSessionSecret(path.join(dataDir, 'session-secret.txt')),
+    store: sessionStore,
   });
 
   app.use(
@@ -66,7 +69,7 @@ export function createGameServer({ config = {}, dataDir = path.join(ROOT, 'data'
     socket.data.account = socket.request?.session?.user ?? null;
     socket.on('room:create', (payload, ack) => {
       try {
-        callAck(ack, manager.createRoom(socket, payload?.name));
+        callAck(ack, manager.createRoom(socket, payload?.name, payload?.guest === true));
       } catch (error) {
         console.error('room:create failed', error);
         callAck(ack, { ok: false, error: 'server', message: 'Could not create the room.' });
@@ -75,7 +78,7 @@ export function createGameServer({ config = {}, dataDir = path.join(ROOT, 'data'
 
     socket.on('room:join', (payload, ack) => {
       try {
-        callAck(ack, manager.joinRoom(socket, payload?.code, payload?.name));
+        callAck(ack, manager.joinRoom(socket, payload?.code, payload?.name, payload?.guest === true));
       } catch (error) {
         console.error('room:join failed', error);
         callAck(ack, { ok: false, error: 'server', message: 'Could not join the room.' });
@@ -84,7 +87,12 @@ export function createGameServer({ config = {}, dataDir = path.join(ROOT, 'data'
 
     socket.on('room:resume', (payload, ack) => {
       try {
-        const result = manager.resumeRoom(socket, payload?.code, payload?.token);
+        const result = manager.resumeRoom(
+          socket,
+          payload?.code,
+          payload?.token,
+          payload?.guest === true,
+        );
         callAck(ack, result);
       } catch (error) {
         console.error('room:resume failed', error);
@@ -191,7 +199,10 @@ export function createGameServer({ config = {}, dataDir = path.join(ROOT, 'data'
   const close = () =>
     new Promise((resolve) => {
       manager.closeAll();
-      io.close(() => resolve());
+      io.close(() => {
+        sessionStore.close();
+        resolve();
+      });
     });
 
   return {
