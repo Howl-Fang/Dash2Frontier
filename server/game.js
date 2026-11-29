@@ -14,7 +14,7 @@ import {
   luckyEffectForRoll,
   oppositeDirection,
   pickFromPool,
-} from '../shared/config.js';
+} from '../public/shared/config.js';
 import { cellIndex } from './map.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));

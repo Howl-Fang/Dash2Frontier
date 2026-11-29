@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BLOCK, CONFIG, SKILLS } from '../shared/config.js';
+import { BLOCK, CONFIG, SKILLS } from '../public/shared/config.js';
 import { Game } from '../server/game.js';
 import { cellIndex } from '../server/map.js';
 

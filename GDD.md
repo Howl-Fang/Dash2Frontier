@@ -1,6 +1,6 @@
 # Dash2Frontier — Game Design Document
 
-最后更新：2026-11-24
+最后更新：2026-11-29
 
 ## 1. 游戏概述
 
@@ -9,7 +9,7 @@ Dash2Frontier 是一款双人实时挖掘竞速网页游戏。两名玩家从同
 - 平台：桌面浏览器（键鼠）
 - 单局时长：4 分钟上限
 - 人数：2 人（房间制，服务端权威）
-- 技术：Node.js + Express + Socket.IO + Canvas 2D，无构建步骤
+- 技术：Cloudflare Workers + Durable Objects + 原生 WebSocket + Canvas 2D，无构建步骤
 
 ## 2. 核心循环
 
@@ -203,7 +203,7 @@ Dash2Frontier 是一款双人实时挖掘竞速网页游戏。两名玩家从同
 
 ## 11. 平衡参数
 
-集中在 `shared/config.js`：
+集中在 `public/shared/config.js`：
 
 - 地图尺寸、门行段、起始区、方块时间
 - 幸运方块数量与上下分布
@@ -220,7 +220,9 @@ Dash2Frontier 是一款双人实时挖掘竞速网页游戏。两名玩家从同
 - 四个技能与资源校验、Build 覆盖非基岩方块、神化强化的四种形态
 - 幸运方块抽取、多格簇同时触发、目标规则、免疫、各类状态倍率
 - 作弊模式、开发者菜单、考试判定、QTE 衰减进度环
-- 房间创建/加入/重连/重开/作弊事件、考试题目只随事件下发
+- 房间创建/加入/重连/重开/作弊事件、考试题目只随事件下发（进程内驱动与 Worker 相同的 WebSocket JSON 协议）
+
+Worker 侧另使用 `wrangler dev` + 两个原生 WebSocket 客户端验证创建/加入、地图同步、快照与断线恢复。
 
 ## 13. 后续可扩展
 

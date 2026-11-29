@@ -1,4 +1,4 @@
-import { BLOCK, BLOCK_TYPES, CONFIG } from '../shared/config.js';
+import { BLOCK, BLOCK_TYPES, CONFIG } from '../public/shared/config.js';
 
 export const cellIndex = (col, row, cols) => row * cols + col;
 

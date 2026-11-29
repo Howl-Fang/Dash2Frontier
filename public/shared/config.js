@@ -1,5 +1,5 @@
-// Shared between the Node server and the browser. Keep this file free of
-// Node- or DOM-only APIs.
+// Shared between the Worker and the browser. Keep this file free of runtime-,
+// Node-, or DOM-only APIs.
 
 export const BLOCK = Object.freeze({
   EMPTY: -1,
@@ -446,7 +446,6 @@ export function pickFromPool(pool, roll) {
 }
 
 export const CONFIG = Object.freeze({
-  port: 8000,
   cols: 72,
   rows: 28,
   // Each player's spawn row differs: (0, 13) and (71, 14) are a 180° mirror.

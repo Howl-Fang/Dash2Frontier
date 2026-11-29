@@ -6,26 +6,39 @@
 
 ## 快速开始
 
-要求 Node.js 20 或以上（开发验证使用 Node 24）。
+项目直接部署到 **Cloudflare Workers**：静态页面由 Workers Static Assets 提供，房间与对局运行在 `MINE` Durable Object 中，客户端使用原生 WebSocket。本地开发只需要 Node.js 20 或以上（开发验证使用 Node 24）和 npm，Wrangler 会作为 devDependency 安装。
 
 ```bash
 npm install
-npm start
+npm run dev
 ```
 
-打开 <http://localhost:8000>。
+打开 <http://localhost:8787>（`wrangler dev` 的默认端口）。
 
 两个人游玩时：
 
 - 同一台电脑：开两个浏览器窗口（或两个标签页）即可，两个标签页各自拥有独立会话。
-- 同一局域网：两名玩家都访问服务器启动时打印的 `http://<局域网IP>:8000`，例如 `http://192.168.1.23:8000`。不要让对方访问 `localhost`。
+- 同一局域网：用 `npx wrangler dev --ip 0.0.0.0 --port 8787` 启动，两名玩家都访问 `http://<局域网IP>:8787`，例如 `http://192.168.1.23:8787`。不要让对方访问 `localhost`。
 - 进入页面后输入昵称，一名玩家点 **Create Room**，把 **5 位纯数字房间码**（如 `05981`，允许前导 0）发给另一名玩家，对方输入房间码后点 **Join**。两人到齐后自动进入 3 秒倒计时。
 
 修改端口：
 
 ```bash
-PORT=8080 npm start
+npx wrangler dev --port 8080
 ```
+
+部署到 Cloudflare：
+
+```bash
+npx wrangler login   # 仅第一次需要
+npm run deploy
+```
+
+部署成功后 Wrangler 会输出 `https://<worker-name>.<account>.workers.dev` 地址；如需自定义域名或路由，请在 `wrangler.jsonc` 中补充。配置说明：
+
+- `main` 指向 `worker/index.js`，导出 Worker 的 `fetch` 与 `MineDurableObject`。
+- `assets.directory` 指向 `./public`，静态文件直接由 Workers 提供，无构建步骤。
+- `durable_objects.bindings` 将 `MINE` 绑定到 `MineDurableObject`，`migrations` 声明其首次创建。
 
 运行测试：
 
@@ -154,42 +167,66 @@ npm test
 - 房间码为 **5 位纯数字**（`00000`–`99999`，允许前导 0）；每个房间最多 2 人。
 - 对手断线时，客户端会显示 Rival offline，对局继续进行；刷新页面后会自动用 `sessionStorage` 中的令牌恢复原座位。
 - 对局结束后双方都点击 Rematch 会生成新地图再开一局；任意一方离开房间，房间即关闭。
-- 服务端不信任客户端：连续移动、碰撞、挖掘目标、技能目标、能量与胜负全部由服务端计算。
-- 服务端模拟 tick 为 33 ms（约 30 Hz），快照按 20 Hz 限流广播并只携带活跃状态；考试题目只在下发时发送一次。客户端对自己的角色做本地预测，只有与服务端偏差较大时才强制拉回，网络较差时移动不再明显卡顿。
-- 房间数据仅保存在内存中，服务器重启后清空。
+- Durable Object 不信任客户端：连续移动、碰撞、挖掘目标、技能目标、能量与胜负全部由权威模拟计算。
+- 权威模拟 tick 为 33 ms（约 30 Hz），快照按 20 Hz 限流广播并只携带活跃状态；考试题目只在下发时发送一次。客户端对自己的角色做本地预测，只有与服务端偏差较大时才强制拉回，网络较差时移动不再明显卡顿。
+- 房间数据仅保存在 Durable Object 内存中；对象重启、重新部署或长时间无人连接后会被清空。
 
 ## 技术栈与结构
 
-- Node.js + Express 5
-- Socket.IO 4（WebSocket，自动回退 polling）
+- Cloudflare Workers（请求路由 + Workers Static Assets 提供 `public/`）
+- Durable Object（单一 `MINE` 实例承载全部房间、WebSocket 与 30 Hz 模拟）
+- 原生 WebSocket + JSON 事件协议（客户端 `public/js/net.js`，服务端 `worker/socket-hub.js`）
 - 原生 HTML / CSS / ES Modules + Canvas 2D
-- 无构建步骤、无游戏引擎、无外部图片或音频资源；矿块纹理、角色、粒子和音效分别由 Canvas 与 Web Audio 程序化生成。
+- 无前端构建步骤、无游戏引擎、无外部图片或音频资源；矿块纹理、角色、粒子和音效分别由 Canvas 与 Web Audio 程序化生成。
 - 完整设计文档见 [GDD.md](./GDD.md)。
 
 ```text
 .
-├── GDD.md            # Game Design Document
-├── server/
-│   ├── index.js      # Express + Socket.IO 启动与事件接线
-│   ├── room.js       # 房间生命周期、数字房间码、开局/重开、断线重连、20Hz 快照限流
-│   ├── game.js       # 权威对局：移动/碰撞、挖掘、技能、buff/debuff/tradeoff、胜负
-│   └── map.js        # 180° 对称地图、基岩团块、幸运方块、双门可达性与路径校验
-├── shared/
-│   └── config.js     # 前后端共享的地图、方块、技能、状态效果、移动与时间参数
-├── public/
+├── GDD.md               # Game Design Document
+├── wrangler.jsonc       # Workers 配置：静态资源、Durable Object 绑定与迁移
+├── worker/
+│   ├── index.js         # Worker 入口 + MineDurableObject（/ws 升级、/health）
+│   ├── socket-hub.js    # 原生 WebSocket 的房间广播 / 事件 / ack 适配层
+│   └── handlers.js      # room、技能、作弊、开发者命令等事件接线
+├── server/              # 与运行时无关的权威游戏逻辑，由 Worker 打包
+│   ├── room.js          # 房间生命周期、数字房间码、开局/重开、断线重连、20Hz 快照限流
+│   ├── game.js          # 权威对局：移动/碰撞、挖掘、技能、buff/debuff/tradeoff、胜负
+│   └── map.js           # 180° 对称地图、基岩团块、幸运方块、双门可达性与路径校验
+├── public/              # Workers Static Assets 目录
+│   ├── shared/
+│   │   └── config.js    # 前后端共享的地图、方块、技能、状态效果、移动与时间参数
 │   ├── index.html
 │   ├── css/style.css
 │   └── js/
-│       ├── main.js     # 页面状态、Socket 流程、瞄准、HUD、考试、开发者菜单、结算
-│       ├── icons.js    # 统一的 24×24 手绘 SVG 状态/技能图标
-│       ├── renderer.js # 插值渲染 + 本地预测、双门封锁、迷雾、头顶浮字、瞄准预览、粒子
-│       └── audio.js    # Web Audio 合成音效
+│       ├── main.js      # 页面状态、联机流程、瞄准、HUD、考试、开发者菜单、结算
+│       ├── net.js       # 原生 WebSocket 客户端，兼容原有 on/emit/timeout 调用
+│       ├── icons.js     # 统一的 24×24 手绘 SVG 状态/技能图标
+│       ├── renderer.js  # 插值渲染 + 本地预测、双门封锁、迷雾、头顶浮字、瞄准预览、粒子
+│       └── audio.js     # Web Audio 合成音效
 ├── test/
 │   ├── map.test.js
 │   ├── game.test.js
 │   └── room.test.js
 └── package.json
 ```
+
+### 请求路由与联机协议
+
+Worker 的 `fetch` 只拦截两个路径，其余全部交给静态资源：
+
+- `GET /health` → 转发给 `MINE` Durable Object，返回 `{ ok, rooms, uptimeSeconds }`。
+- `GET /ws`（带 `Upgrade: websocket`）→ 转发给 `MINE` Durable Object，由它接受 WebSocket。
+- 其他路径 → `env.ASSETS.fetch(request)`，直接返回 `public/` 中的文件（`/shared/config.js` 也由这里提供）。
+
+Durable Object 内部用 `SocketHub` 把原生 WebSocket 包装成接近 Socket.IO 的接口（`socket.on/emit/join/leave`、`io.to(room).emit()`），因此 `server/room.js` 与 `server/game.js` 的权威逻辑无需感知传输层。帧格式为 JSON：
+
+```text
+客户端 → 服务端：{ "event": "room:create", "data": { "name": "Ada" }, "ack": 7 }
+服务端 → 客户端：{ "event": "game:init", "data": { ... } }
+服务端 → 客户端：{ "ack": 7, "data": { "ok": true, "code": "05981" } }
+```
+
+服务端使用非休眠 WebSocket（`server.accept()`），这样 30 Hz 的 `setInterval` 模拟在玩家连接期间持续运行；作为交换，Durable Object 在有玩家时保持唤醒。所有房间共用一个 `MINE` 实例，便于保持“每个玩家一条连接、创建/加入后无需重连”的简单流程；`CONFIG.maxRooms` 默认 250。若未来需要横向扩展，可按房间码拆分 Durable Object，并在 Worker 层做路由。
 
 ### 地图生成
 
@@ -201,7 +238,7 @@ npm test
 
 ### 可调参数
 
-平衡性参数集中在 `shared/config.js`：地图尺寸、目标行段、方块挖掘时间、移动速度/碰撞盒、技能消耗/冷却/范围、能量恢复、比赛时长等。修改后重启服务端即可；客户端会从共享模块读取同一份配置。
+平衡性参数集中在 `public/shared/config.js`：地图尺寸、目标行段、方块挖掘时间、移动速度/碰撞盒、技能消耗/冷却/范围、能量恢复、比赛时长等。该文件同时被 Worker 与浏览器导入，`wrangler dev` 会热重载；部署后重新执行 `npm run deploy` 即可生效。
 
 ## 测试
 
@@ -209,13 +246,15 @@ npm test
 
 - **地图**：180° 对称、出生点和四个门洞清空、中间基线封死、双门可达、绕路指标、路径时间区间、同种子复现、非法方块、幸运方块只出现在上下两侧且成对镜像、多格幸运簇与中心 pattern。
 - **玩法**：倒计时、连续移动、车道回正、碰撞、自动挖掘、松键续挖、转向切换、挖穿不自动前进、上下门胜利、中段不判胜、超时进度、Build 多格与覆盖非基岩方块、Blast 3×3、Cryo 延迟/命中/落空、Overdrive 移动+挖掘加成、神化强化的四种形态、资源/冷却校验、快照增量、断线恢复、地形幸运效果、debuff 目标规则、好运/厄运、免疫、吸能、迟滞、QTE 衰减进度环、接管、平衡、考试通过/失败/超时、封锁、作弊模式秒挖/破基岩/冻结与关闭恢复。
-- **联机**：纯数字房间码与前导 0、创建/加入、鼠标技能负载、满房拒绝、断线座位恢复、超时结算后双方重开、离开房间关闭、作弊模式开关、开发者效果定向施加、QTE 解冻同步、考试题目只随事件下发。
+- **联机**：纯数字房间码与前导 0、创建/加入、鼠标技能负载、满房拒绝、断线座位恢复、超时结算后双方重开、离开房间关闭、作弊模式开关、开发者效果定向施加、QTE 解冻同步、考试题目只随事件下发。联机测试在进程内直接驱动 `SocketHub`，走的是与 Worker 完全相同的 JSON 帧格式。
 
-另外使用两个独立的 Chromium 浏览器上下文完成了真实流程验证：纯数字房间码创建/加入、连续移动采样、转向切换挖掘、松开按键续挖且不自动前进、Build 拖拽多格、Blast 3×3、Cryo 预警与命中、Overdrive 生效与到期、刷新后自动重连、结算与 Rematch，控制台无报错。一个按最短路径自动驾驶的机器人可在 147–198 秒内走完测试种子，与地图估算一致。
+此外用 `wrangler dev` 启动了真实 Workers 本地运行时，并用两个独立原生 WebSocket 客户端完成验证：创建/加入房间、双方收到同一张地图、20 Hz 快照与移动同步、断开后凭 token 恢复座位；同时用 Node 加载真实的 `public/js/net.js` 验证客户端封装层的 ack 与超时路径。迁移前的浏览器端全流程（两个 Chromium 上下文、技能、刷新重连、Rematch）保持不变：事件名、负载格式和服务端权威规则均未修改。
 
 ## 当前限制与后续可扩展项
 
-- 房间只存在内存中；服务器重启会丢失正在进行的对局。
+- 房间只存在 Durable Object 内存中；对象重启、重新部署或长时间无人连接会丢失正在进行的对局。
+- 所有房间共用一个 `MINE` Durable Object（默认上限 250 房），适合课程演示；更大规模需要按房间拆分 Durable Object。
+- 为保证 30 Hz 模拟，连接期间不使用 WebSocket hibernation，Durable Object 会保持唤醒。
 - 没有账号注册/登录、全服排行榜和观战。
 - 游戏以键鼠操作为主；触屏设备目前没有虚拟方向键。
 - 若要继续扩展为完整的 COMP4021 提交版本，可在现有房间/结算流程上增加注册登录、持久化统计与排行榜，并补充首页说明和演示视频。

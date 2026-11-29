@@ -1,11 +1,21 @@
-import { randomInt, randomUUID } from 'node:crypto';
-
-import { CONFIG, DIRECTIONS, SKILLS } from '../shared/config.js';
+import { CONFIG, DIRECTIONS, SKILLS } from '../public/shared/config.js';
 import { Game } from './game.js';
 import { generateMap } from './map.js';
 
 const LOBBY_DISCONNECT_GRACE_MS = 20_000;
 const EMPTY_ROOM_GRACE_MS = 90_000;
+
+/** Uniform random integer in [0, max) using Web Crypto (Workers and Node 20+). */
+function randomInt(max) {
+  const values = new Uint32Array(1);
+  const limit = Math.floor(0x100000000 / max) * max;
+  let value;
+  do {
+    crypto.getRandomValues(values);
+    value = values[0];
+  } while (value >= limit);
+  return value % max;
+}
 
 function cleanName(raw) {
   const name = String(raw ?? '')
@@ -53,7 +63,7 @@ export class RoomManager {
     }
 
     const code = this.#newCode();
-    const token = randomUUID();
+    const token = crypto.randomUUID();
     const name = cleanName(rawName);
     const player = {
       index: 0,
@@ -106,7 +116,7 @@ export class RoomManager {
 
     const player = {
       index: seat,
-      token: randomUUID(),
+      token: crypto.randomUUID(),
       name: cleanName(rawName),
       socketId: socket.id,
       connected: true,

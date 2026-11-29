@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BLOCK, BLOCK_TYPES, CONFIG } from '../shared/config.js';
+import { BLOCK, BLOCK_TYPES, CONFIG } from '../public/shared/config.js';
 import {
   analyzeMap,
   cellIndex,

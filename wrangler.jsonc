@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dash2frontier",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-29",
+
+  // The browser bundle is served straight from public/. `shared/config.js`
+  // lives under public/shared/ so both the Worker and the browser import the
+  // same module without a build step.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "none"
+  },
+
+  // A single authoritative object owns all rooms and WebSocket connections.
+  // See worker/index.js for the trade-off (simple 2-player rooms vs. one DO
+  // per room).
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MINE",
+        "class_name": "MineDurableObject"
+      }
+    ]
+  },
+
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["MineDurableObject"]
+    }
+  ],
+
+  "observability": {
+    "enabled": true
+  }
+}

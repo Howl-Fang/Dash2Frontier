@@ -10,6 +10,7 @@ import {
 } from '/shared/config.js';
 import { GameAudio } from './audio.js';
 import { effectIconSvg } from './icons.js';
+import { connect } from './net.js';
 import { GameRenderer } from './renderer.js';
 
 const SESSION_KEY = 'd2f.session.v1';
@@ -1104,12 +1105,7 @@ function emitAck(event, payload, timeout = 5000) {
 let socket = null;
 
 function setupSocket() {
-  if (!window.io) {
-    showMenuMessage('Socket.IO failed to load. Restart the server and refresh.', 'error');
-    updateConnectionStatus();
-    return;
-  }
-  socket = window.io({
+  socket = connect({
     reconnection: true,
     reconnectionDelay: 600,
     reconnectionDelayMax: 3500,
