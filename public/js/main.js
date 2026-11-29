@@ -139,6 +139,7 @@ const playerCards = [0, 1].map((index) => {
 });
 
 const audio = new GameAudio();
+audio.attachMedia({ music: $('bgm'), stinger: $('breach-sfx') });
 const renderer = new GameRenderer(canvas);
 
 const state = {
@@ -886,6 +887,9 @@ function enterRoom(result) {
   renderLobby();
   showScreen('lobby');
   updateConnectionStatus();
+  // The click that created or joined the room doubles as the gesture the
+  // browser needs before it allows the music bed to play.
+  audio.startMusic();
 }
 
 function renderLobby() {
@@ -987,6 +991,7 @@ function resetToMenu(message = '', tone = 'info') {
   state.phase = 'menu';
   clearSession();
   showScreen('menu');
+  audio.stopMusic();
   if (message) showMenuMessage(message, tone);
   updateConnectionStatus();
   refreshRanking(getAuthUser()?.username);
@@ -1208,6 +1213,7 @@ function onRoomClosed(payload) {
 
 function onGameInit(payload) {
   if (!payload?.map) return;
+  audio.startMusic();
   cancelTargeting();
   state.code = payload.code;
   state.you = payload.you;
@@ -1922,7 +1928,11 @@ function showResult(result) {
   resultOverlay.classList.remove('hidden');
   updateRematchUi();
   renderRanking(resultRankingEl, { highlight: getAuthUser()?.username, limit: 10 });
-  audio[(isDraw ? 'draw' : isWin ? 'win' : 'lose')]();
+  // The breach stinger is one of the two shipped .wav files; the other endings
+  // use the synthesised cue so the two never fight for the same moment.
+  audio.stopMusic();
+  if (!isDraw && isWin && result.reason === 'breach') audio.playStinger();
+  else audio[(isDraw ? 'draw' : isWin ? 'win' : 'lose')]();
   window.setTimeout(() => rematchBtn.focus({ preventScroll: true }), 80);
 }
 

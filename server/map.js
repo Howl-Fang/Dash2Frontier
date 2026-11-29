@@ -156,6 +156,26 @@ function addLuckyBlocks(cells, cols, rows, random, mapConfig) {
     return 3;
   };
 
+  // Two separate clusters must never touch, because the game treats every
+  // 4-connected run of lucky cells as ONE cluster: touching clusters would
+  // merge into a 4–11 cell monster that fires a dozen effects for the price of
+  // one dig. `cells` already contains every committed cluster (and its mirror),
+  // so a plain neighbour check is enough.
+  const touchesPlacedLucky = (col, row) => {
+    for (const [dc, dr] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const nextCol = col + dc;
+      const nextRow = row + dr;
+      if (nextCol < 0 || nextCol >= cols || nextRow < 0 || nextRow >= rows) continue;
+      if (cells[cellIndex(nextCol, nextRow, cols)] === BLOCK.LUCKY) return true;
+    }
+    return false;
+  };
+
   while (placedCount < count && attempts < count * 60) {
     attempts += 1;
     const band = bands[Math.floor(random() * bands.length)];
@@ -181,6 +201,11 @@ function addLuckyBlocks(cells, cols, rows, random, mapConfig) {
         break;
       }
       if (placed.has(index) || placed.has(mirrorIndex)) {
+        valid = false;
+        break;
+      }
+      // Also refuse a cell that would glue this cluster to an existing one.
+      if (touchesPlacedLucky(col, row)) {
         valid = false;
         break;
       }
