@@ -7,10 +7,79 @@ export class GameAudio {
     this.noiseBuffer = null;
     this.muted = false;
     this.lastStepAt = 0;
+    // HTMLAudioElement-backed sounds (the two shipped .wav files).
+    this.musicEl = null;
+    this.stingerEl = null;
+    this.musicWanted = false;
     try {
       this.muted = localStorage.getItem(MUTE_KEY) === '1';
     } catch {
       this.muted = false;
+    }
+  }
+
+  /**
+   * Register the <audio> elements for the music bed and the breach stinger.
+   * Synthesis covers short effects; these two files cover music and the
+   * end-of-match sting, which is what the brief asks for.
+   */
+  attachMedia({ music = null, stinger = null } = {}) {
+    this.musicEl = music;
+    this.stingerEl = stinger;
+    this.musicWanted = false;
+    if (music) {
+      music.loop = true;
+      music.volume = 0.32;
+      music.muted = this.muted;
+    }
+    if (stinger) {
+      stinger.volume = 0.75;
+      stinger.muted = this.muted;
+    }
+    this.applyMediaMute();
+  }
+
+  applyMediaMute() {
+    if (this.musicEl) this.musicEl.muted = this.muted;
+    if (this.stingerEl) this.stingerEl.muted = this.muted;
+  }
+
+  /** Ask the music bed to play. Safe to call before a user gesture. */
+  startMusic() {
+    this.musicWanted = true;
+    this.playMusicIfPossible();
+  }
+
+  playMusicIfPossible() {
+    const el = this.musicEl;
+    if (!el || this.muted || !el.paused) return;
+    try {
+      const attempt = el.play();
+      if (attempt?.catch) attempt.catch(() => {});
+    } catch {
+      // Autoplay policy or a missing file: sound is optional.
+    }
+  }
+
+  stopMusic({ keepWanted = false } = {}) {
+    if (!keepWanted) this.musicWanted = false;
+    try {
+      this.musicEl?.pause();
+    } catch {
+      // Nothing to stop.
+    }
+  }
+
+  /** Play the gate-breach stinger from the start. */
+  playStinger() {
+    const el = this.stingerEl;
+    if (!el || this.muted) return;
+    try {
+      el.currentTime = 0;
+      const attempt = el.play();
+      if (attempt?.catch) attempt.catch(() => {});
+    } catch {
+      // Ignore playback failures.
     }
   }
 
@@ -29,6 +98,8 @@ export class GameAudio {
       // Sound is optional; never let audio break the game.
       this.ctx = null;
     }
+    // A gesture may just have lifted the browser's autoplay block.
+    if (this.musicWanted) this.playMusicIfPossible();
   }
 
   setMuted(muted) {
@@ -41,6 +112,8 @@ export class GameAudio {
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.3, this.ctx.currentTime, 0.02);
     }
+    this.applyMediaMute();
+    if (!this.muted && this.musicWanted) this.playMusicIfPossible();
   }
 
   toggleMuted() {

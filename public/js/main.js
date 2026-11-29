@@ -9,6 +9,12 @@ import {
   isGoalRow,
 } from '/shared/config.js';
 import { GameAudio } from './audio.js';
+import {
+  getAuthUser,
+  initAuth,
+  refreshRanking,
+  renderRanking,
+} from './auth.js';
 import { effectIconSvg } from './icons.js';
 import { GameRenderer } from './renderer.js';
 
@@ -109,6 +115,8 @@ const resultKicker = $('result-kicker');
 const resultTitle = $('result-title');
 const resultSubtitle = $('result-subtitle');
 const resultStats = $('result-stats');
+const resultRankingEl = $('result-ranking');
+const rankingListEl = $('ranking-list');
 const rematchBtn = $('rematch-btn');
 const leaveResultBtn = $('leave-result');
 const rematchNote = $('rematch-note');
@@ -131,6 +139,7 @@ const playerCards = [0, 1].map((index) => {
 });
 
 const audio = new GameAudio();
+audio.attachMedia({ music: $('bgm'), stinger: $('breach-sfx') });
 const renderer = new GameRenderer(canvas);
 
 const state = {
@@ -878,6 +887,9 @@ function enterRoom(result) {
   renderLobby();
   showScreen('lobby');
   updateConnectionStatus();
+  // The click that created or joined the room doubles as the gesture the
+  // browser needs before it allows the music bed to play.
+  audio.startMusic();
 }
 
 function renderLobby() {
@@ -979,8 +991,10 @@ function resetToMenu(message = '', tone = 'info') {
   state.phase = 'menu';
   clearSession();
   showScreen('menu');
+  audio.stopMusic();
   if (message) showMenuMessage(message, tone);
   updateConnectionStatus();
+  refreshRanking(getAuthUser()?.username);
 }
 
 async function leaveCurrentRoom() {
@@ -1003,6 +1017,8 @@ async function leaveCurrentRoom() {
 /* ── Lobby actions ──────────────────────────────────────────────────── */
 
 function requestedName() {
+  const account = getAuthUser();
+  if (account?.name) return account.name.slice(0, 16);
   return nameInput.value.trim().slice(0, 16) || 'MINER';
 }
 
@@ -1197,6 +1213,7 @@ function onRoomClosed(payload) {
 
 function onGameInit(payload) {
   if (!payload?.map) return;
+  audio.startMusic();
   cancelTargeting();
   state.code = payload.code;
   state.you = payload.you;
@@ -1910,7 +1927,12 @@ function showResult(result) {
 
   resultOverlay.classList.remove('hidden');
   updateRematchUi();
-  audio[(isDraw ? 'draw' : isWin ? 'win' : 'lose')]();
+  renderRanking(resultRankingEl, { highlight: getAuthUser()?.username, limit: 10 });
+  // The breach stinger is one of the two shipped .wav files; the other endings
+  // use the synthesised cue so the two never fight for the same moment.
+  audio.stopMusic();
+  if (!isDraw && isWin && result.reason === 'breach') audio.playStinger();
+  else audio[(isDraw ? 'draw' : isWin ? 'win' : 'lose')]();
   window.setTimeout(() => rematchBtn.focus({ preventScroll: true }), 80);
 }
 
@@ -2245,6 +2267,29 @@ function initUi() {
 
 initUi();
 setupSocket();
+
+// Account panel + ranking. Both are optional during a match: a guest can still
+// create or join a room with a call sign and a room code.
+initAuth({
+  onUserChange(user) {
+    if (user) {
+      state.name = user.name;
+      nameInput.value = user.name;
+      storeName(user.name);
+    }
+    showMenuMessage('');
+  },
+  onGuestMode(isGuest) {
+    showMenuMessage(
+      isGuest
+        ? 'Playing as a guest — type a call sign, then create or join a room.'
+        : '',
+      'info',
+    );
+  },
+})
+  .then(() => renderRanking(rankingListEl, { highlight: getAuthUser()?.username }))
+  .catch(() => renderRanking(rankingListEl, {}));
 
 // Read-only inspection hook used by the browser playtest scripts. It is only
 // installed when the page is opened with ?debug=1.
