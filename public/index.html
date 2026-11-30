@@ -25,7 +25,302 @@
       <span id="net-banner-text">Connection lost — reconnecting…</span>
     </div>
 
-    <main id="screen-menu" class="screen screen-menu">
+    <main id="screen-auth" class="screen screen-auth" aria-labelledby="home-title">
+      <div class="auth-shell">
+        <header class="auth-brand">
+          <p class="eyebrow"><span class="eyebrow-line"></span>Two-player mining race</p>
+          <h1 id="home-title" class="logo auth-logo" aria-label="Dash2Frontier">
+            <span class="logo-word logo-dash">DASH</span><span class="logo-two">2</span
+            ><span class="logo-word logo-frontier">FRONTIER</span>
+          </h1>
+          <p class="tagline">
+            Two players, one seam of rock. Drill toward the rival&rsquo;s baseline, sabotage
+            their tunnel with skills, and step into a gate before they reach yours.
+          </p>
+          <ul class="home-facts" aria-label="Match facts">
+            <li><strong>2</strong><span>players, one room</span></li>
+            <li><strong>4 min</strong><span>match limit</span></li>
+            <li><strong>20 Hz</strong><span>live state over WebSocket</span></li>
+          </ul>
+        </header>
+
+        <div class="home-grid">
+          <section class="panel home-briefing" aria-labelledby="briefing-title">
+            <div class="panel-header">
+              <h2 id="briefing-title">Description &amp; instructions</h2>
+              <span class="stamp">READ FIRST</span>
+            </div>
+
+            <p class="home-lead">
+              Dash2Frontier is a two-player race through one shared mine. Both players see
+              the same 72&nbsp;&times;&nbsp;28 map, rotated 180&deg; so the ground in front of
+              each of you is identical. You start in a small pocket on your own baseline and
+              have to reach the far end. Nothing you do can damage the rival directly &mdash;
+              you slow them down, and they slow you down, while each of you drills a route
+              through the rock.
+            </p>
+
+            <ol class="briefing">
+              <li>
+                <span class="step-no">01</span>
+                <div>
+                  <strong>Drilling is the movement.</strong>
+                  Hold <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys
+                  and your miner walks in that direction; the block directly in front is
+                  drilled automatically for as long as you face it. Release the keys and the
+                  current block still finishes, but you stay put until you hold a direction
+                  again. Turning abandons the block in progress and starts the new face from
+                  zero. The dark riveted blocks are bedrock: they never break, so route around
+                  them.
+                </div>
+              </li>
+              <li>
+                <span class="step-no">02</span>
+                <div>
+                  <strong>Every broken block pays energy.</strong>
+                  You start at 50 energy, gain 2 per block, and regenerate 2.5 per second up
+                  to 100. Energy only buys skills, so there is no reason to sit on a full bar:
+                  a skill you never fire is a problem your rival never has to solve.
+                </div>
+              </li>
+              <li>
+                <span class="step-no">03</span>
+                <div>
+                  <strong>Four skills, three of them aimed with the mouse.</strong>
+                  <kbd>Q</kbd> drops barricades near the rival, <kbd>E</kbd> blows a 3&times;3
+                  hole beside yourself, <kbd>R</kbd> overdrives your drill, and <kbd>F</kbd>
+                  plants a delayed frost burst near the rival. <kbd>Q</kbd>, <kbd>E</kbd> and
+                  <kbd>F</kbd> arm a target cursor: left-click confirms, right-click or
+                  <kbd>Esc</kbd> cancels, and you can keep moving and drilling while aiming.
+                </div>
+              </li>
+              <li>
+                <span class="step-no">04</span>
+                <div>
+                  <strong>Breach a gate to win.</strong>
+                  Only the top stretch (rows 0&ndash;6) and the bottom stretch (rows 21&ndash;27)
+                  of the rival&rsquo;s baseline count as gates. The middle of that baseline is
+                  solid bedrock, and your own spawn column is not a finish line. Walk into
+                  either gate and the match ends immediately. At four minutes the player closer
+                  to a gate wins; an exact tie is a draw.
+                </div>
+              </li>
+            </ol>
+
+            <div class="home-columns">
+              <div class="home-block">
+                <h3>Controls</h3>
+                <dl class="key-list">
+                  <div>
+                    <dt>Move &amp; drill</dt>
+                    <dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys</dd>
+                  </div>
+                  <div>
+                    <dt>Build</dt>
+                    <dd>
+                      <kbd>Q</kbd> / <kbd>1</kbd>, click near the rival &middot; 35 energy
+                      &middot; 10 s cooldown
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Blast</dt>
+                    <dd>
+                      <kbd>E</kbd> / <kbd>2</kbd>, click within 10 cells &middot; 50 energy
+                      &middot; 25 s
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Overdrive</dt>
+                    <dd><kbd>R</kbd> / <kbd>3</kbd>, instant &middot; 30 energy &middot; 18 s</dd>
+                  </div>
+                  <div>
+                    <dt>Cryo</dt>
+                    <dd>
+                      <kbd>F</kbd> / <kbd>4</kbd>, click near the rival &middot; 30 energy
+                      &middot; 18 s
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Confirm / cancel</dt>
+                    <dd>left click / right click or <kbd>Esc</kbd></dd>
+                  </div>
+                  <div>
+                    <dt>Mute</dt>
+                    <dd>speaker button in the corner of the mine</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div class="home-block">
+                <h3>Blocks</h3>
+                <dl class="key-list key-list-compact">
+                  <div><dt>Soil</dt><dd>1.0 s</dd></div>
+                  <div><dt>Sandstone</dt><dd>1.8 s</dd></div>
+                  <div><dt>Granite</dt><dd>2.8 s</dd></div>
+                  <div><dt>Obsidian</dt><dd>4.0 s</dd></div>
+                  <div><dt>Barricade</dt><dd>5.0 s</dd></div>
+                  <div><dt>Lucky block</dt><dd>0.3 s per cell, 1&ndash;3 cells</dd></div>
+                  <div><dt>Bedrock</dt><dd>never</dd></div>
+                </dl>
+
+                <h3 class="home-block-gap">Cheat mode</h3>
+                <p class="home-note">
+                  For demos: press <kbd>C</kbd> three times during a match. Drilling becomes
+                  instant, bedrock breaks, and the rival freezes for six seconds. Press
+                  <kbd>C</kbd> once to switch it off.
+                </p>
+              </div>
+            </div>
+
+            <div class="home-columns">
+              <div class="home-block">
+                <h3>Lucky blocks</h3>
+                <p class="home-note">
+                  Gold blocks with a question mark sit along the top and bottom of the map,
+                  mirrored in pairs so each player gets the same chances. They break quickly
+                  and roll one effect per cell: a buff for you (echo drilling, debuff immunity,
+                  guaranteed luck, one empowered skill), a debuff aimed at the rival (inverted
+                  keys, fog, drained energy, longer cooldowns, a freeze you break by mashing
+                  keys, misfortune), a tradeoff you accept, or a change to the surrounding
+                  rock. The server rolls every outcome, so the client cannot tilt it.
+                </p>
+              </div>
+              <div class="home-block">
+                <h3>Starting a match</h3>
+                <p class="home-note">
+                  Two browsers, one room. One player creates a room and reads out the
+                  five-digit code from the lobby; the other types that code in and joins. The
+                  countdown starts on its own once both seats are filled. A refresh keeps your
+                  seat, and the room closes when a player leaves.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel auth-panel" aria-labelledby="auth-heading">
+            <div class="panel-header">
+              <h2 id="auth-heading">Mine access</h2>
+              <span class="stamp">D2F / 04:00</span>
+            </div>
+
+            <form id="signin-form" class="auth-form" novalidate>
+              <label class="field">
+                <span class="field-label">Username</span>
+                <input
+                  id="signin-username"
+                  type="text"
+                  maxlength="16"
+                  autocomplete="username"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="miner_name"
+                />
+              </label>
+              <label class="field">
+                <span class="field-label">Password</span>
+                <input
+                  id="signin-password"
+                  type="password"
+                  maxlength="64"
+                  autocomplete="current-password"
+                  placeholder="••••••"
+                />
+              </label>
+              <button id="signin-button" class="btn btn-primary" type="submit">
+                <span>Sign in</span>
+                <span class="btn-arrow" aria-hidden="true">→</span>
+              </button>
+              <p id="signin-message" class="form-message" role="alert"></p>
+            </form>
+
+            <form id="register-form" class="auth-form hidden" novalidate>
+              <label class="field">
+                <span class="field-label">Username · 3–16 letters, numbers, _</span>
+                <input
+                  id="register-username"
+                  type="text"
+                  maxlength="16"
+                  autocomplete="username"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="miner_name"
+                />
+              </label>
+              <p class="auth-hint">
+                Your username signs you in; the avatar and display name appear in the mine.
+              </p>
+              <!-- 沿用 Lab5 的注册字段：emoji 头像下拉 + 显示名
+                   （lab5 public/index.html:31-34，头像列表见 js/avatar.js） -->
+              <label class="field">
+                <span class="field-label">Avatar</span>
+                <select id="register-avatar" class="field-select">
+                  <option value="">Select your avatar</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">Display name · max 16 characters</span>
+                <input
+                  id="register-name"
+                  type="text"
+                  maxlength="16"
+                  autocomplete="nickname"
+                  spellcheck="false"
+                  placeholder="Miner name"
+                />
+              </label>
+              <label class="field">
+                <span class="field-label">Password · min 6 characters</span>
+                <input
+                  id="register-password"
+                  type="password"
+                  maxlength="64"
+                  autocomplete="new-password"
+                  placeholder="••••••"
+                />
+              </label>
+              <label class="field">
+                <span class="field-label">Confirm password</span>
+                <input
+                  id="register-confirm"
+                  type="password"
+                  maxlength="64"
+                  autocomplete="new-password"
+                  placeholder="••••••"
+                />
+              </label>
+              <button id="register-button" class="btn btn-primary" type="submit">
+                <span>Create account</span>
+                <span class="btn-arrow" aria-hidden="true">→</span>
+              </button>
+              <p id="register-message" class="form-message" role="alert"></p>
+            </form>
+
+            <div class="auth-links">
+              <a id="auth-link-register" class="auth-link" href="#register">Create an account</a>
+              <a id="auth-link-signin" class="auth-link hidden" href="#signin">Back to sign in</a>
+              <a id="auth-link-guest" class="auth-link auth-link-guest" href="#guest">
+                Continue as guest →
+              </a>
+            </div>
+            <p id="auth-flash" class="form-message" role="status"></p>
+            <p class="auth-guest-note">
+              A guest can play every mode; only ranked stats are skipped. Signed-in players
+              keep their record across restarts.
+            </p>
+          </section>
+        </div>
+
+        <footer class="home-footer">
+          <span>
+            Run <code>npm install</code>, then <code>npm start</code>, and open
+            <code>http://localhost:8000</code>.
+          </span>
+          <span>Desktop browser, mouse and sound on.</span>
+        </footer>
+      </div>
+    </main>
+
+    <main id="screen-menu" class="screen screen-menu hidden">
       <div class="menu-shell">
         <header class="brand">
           <p class="eyebrow"><span class="eyebrow-line"></span>Two-player mining race</p>
@@ -40,79 +335,35 @@
         </header>
 
         <div class="menu-grid">
-          <section class="panel briefing-panel" aria-labelledby="briefing-title">
-            <div class="panel-header">
-              <h2 id="briefing-title">Field briefing</h2>
-              <span class="stamp">D2F / 04:00</span>
-            </div>
-            <ol class="briefing">
-              <li>
-                <span class="step-no">01</span>
-                <div>
-                  <strong>Two miners, one map.</strong>
-                  You start on opposite sides of the same block-filled seam.
-                </div>
-              </li>
-              <li>
-                <span class="step-no">02</span>
-                <div>
-                  <strong>Move continuously with WASD or arrows.</strong>
-                  The block you face is drilled automatically. Let go and the drill keeps
-                  working; turn away to switch targets or walk off mid-dig. Bedrock cannot
-                  be broken, so plan a detour.
-                </div>
-              </li>
-              <li>
-                <span class="step-no">03</span>
-                <div>
-                  <strong>Aim skills with the mouse.</strong>
-                  Drag barricades around the rival, blast a 3×3 hole, or drop a delayed
-                  frost burst. Overdrive is instant. Empty tunnel is a free walk.
-                </div>
-              </li>
-              <li>
-                <span class="step-no">04</span>
-                <div>
-                  <strong>Breach an upper or lower gate.</strong>
-                  Only the two glowing stretches at the top and bottom of the rival
-                  baseline score. The middle is sealed and the spawn area is not a target.
-                  If the clock hits zero, the miner nearest a gate takes it.
-                </div>
-              </li>
-            </ol>
-            <div class="loadout-preview" aria-label="Skills">
-              <div class="loadout-chip">
-                <kbd>Q</kbd><span>Build</span>
-              </div>
-              <div class="loadout-chip">
-                <kbd>E</kbd><span>Blast</span>
-              </div>
-              <div class="loadout-chip">
-                <kbd>R</kbd><span>Overdrive</span>
-              </div>
-              <div class="loadout-chip">
-                <kbd>F</kbd><span>Cryo</span>
-              </div>
-            </div>
-          </section>
-
           <section class="panel access-panel" aria-labelledby="access-title">
             <div class="panel-header">
               <h2 id="access-title">Mine access</h2>
               <span id="connection-status" class="status-chip">Online</span>
             </div>
 
-            <label class="field">
-              <span class="field-label">Call sign</span>
-              <input
-                id="name-input"
-                type="text"
-                maxlength="16"
-                placeholder="MINER"
-                autocomplete="nickname"
-                spellcheck="false"
-              />
-            </label>
+            <div id="account-signed-in" class="account-card hidden">
+              <span id="account-avatar" class="account-avatar" aria-hidden="true">MI</span>
+              <div class="account-identity">
+                <strong id="account-name">MINER</strong>
+                <span id="account-username" class="account-handle">@miner</span>
+                <span id="account-stats" class="account-stats">No matches played yet</span>
+              </div>
+              <button id="signout-button" class="btn btn-ghost btn-small" type="button">
+                Sign out
+              </button>
+            </div>
+
+            <div id="account-guest" class="account-card guest-card hidden">
+              <span class="account-avatar guest-avatar" aria-hidden="true">GU</span>
+              <div class="account-identity">
+                <strong>Guest</strong>
+                <span class="account-handle">Not signed in</span>
+                <span class="account-stats">Matches are not saved to the ranking</span>
+              </div>
+              <button id="guest-signin-button" class="btn btn-ghost btn-small" type="button">
+                Sign in
+              </button>
+            </div>
 
             <button id="create-btn" class="btn btn-primary" type="button">
               <span>Create room</span>
@@ -146,6 +397,18 @@
               Numeric room-code multiplayer · both players need this page open
             </div>
           </section>
+
+          <section class="panel ranking-panel" aria-labelledby="ranking-title">
+            <div class="panel-header">
+              <h2 id="ranking-title">Frontier ranking</h2>
+              <span class="stamp">TOP 10</span>
+            </div>
+            <div id="ranking-list" class="ranking-list" aria-live="polite">
+              <p class="ranking-empty">
+                Sign in and finish a match — every breach is recorded on this board.
+              </p>
+            </div>
+          </section>
         </div>
 
         <footer class="menu-footer">
@@ -162,6 +425,9 @@
           <p class="eyebrow"><span class="eyebrow-line"></span>Shaft linked</p>
           <h2>Waiting for your rival</h2>
           <p>Share the 5-digit room code. The countdown starts automatically when both miners are in.</p>
+          <p class="transport-line">
+            <span class="transport-badge" data-transport aria-live="polite">Connecting…</span>
+          </p>
         </header>
 
         <div class="room-ticket">
@@ -284,6 +550,7 @@
         <div id="toasts" class="toasts" aria-live="polite"></div>
         <div class="stage-caption" aria-hidden="true">
           <span id="seam-size">SHARED SEAM / 72 × 28</span>
+          <span data-transport class="transport-badge transport-badge-compact">Connecting…</span>
           <span>UPPER + LOWER GATES · DIG · SABOTAGE</span>
         </div>
       </div>
@@ -306,6 +573,10 @@
           <h2 id="result-title" class="result-title">Victory</h2>
           <p id="result-subtitle" class="result-subtitle"></p>
           <div id="result-stats" class="result-stats"></div>
+          <section class="result-ranking" aria-labelledby="result-ranking-title">
+            <h3 id="result-ranking-title" class="result-ranking-title">Frontier ranking</h3>
+            <div id="result-ranking" class="ranking-list" aria-live="polite"></div>
+          </section>
           <div class="result-actions">
             <button id="rematch-btn" class="btn btn-primary" type="button">Rematch</button>
             <button id="leave-result" class="btn btn-ghost" type="button">Leave room</button>
@@ -331,6 +602,11 @@
     </main>
 
     <div id="screen-flash" class="screen-flash" aria-hidden="true"></div>
+
+    <!-- Two real sound files, played through <audio>: a looping music bed and the
+         gate-breach stinger. Both are generated by tools/make-audio.mjs. -->
+    <audio id="bgm" src="/audio/frontier-theme.wav" loop preload="auto" aria-hidden="true"></audio>
+    <audio id="breach-sfx" src="/audio/gate-breach.wav" preload="auto" aria-hidden="true"></audio>
 
     <script src="/socket.io/socket.io.js"></script>
     <script type="module" src="/js/main.js"></script>

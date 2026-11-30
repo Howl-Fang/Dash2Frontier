@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 
+import { NAME_MAX } from '../shared/auth-rules.js';
 import { CONFIG, DIRECTIONS, SKILLS } from '../shared/config.js';
 import { Game } from './game.js';
 import { generateMap } from './map.js';
@@ -12,8 +13,8 @@ function cleanName(raw) {
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 16);
-  return name || 'Miner';
+    .slice(0, NAME_MAX);
+  return name || 'Guest';
 }
 
 /** Room codes are 5 digits. Non-numeric characters are ignored, so a pasted
@@ -34,17 +35,21 @@ const playerPublic = (player, index) =>
     : null;
 
 export class RoomManager {
-  constructor(io, config = CONFIG) {
+  constructor(io, config = CONFIG, services = {}) {
     this.io = io;
     this.config = { ...CONFIG, ...config };
     this.rooms = new Map();
+    // Optional hook: called with (username, matchSummary) when a match ends, so
+    // signed-in players accumulate statistics without trusting the client.
+    this.recordMatch =
+      typeof services?.recordMatch === 'function' ? services.recordMatch : null;
   }
 
   getRoomCount() {
     return this.rooms.size;
   }
 
-  createRoom(socket, rawName) {
+  createRoom(socket, rawName, asGuest = false) {
     if (this.#roomForSocket(socket)) {
       return { ok: false, error: 'room', message: 'You are already in a room.' };
     }
@@ -54,11 +59,16 @@ export class RoomManager {
 
     const code = this.#newCode();
     const token = randomUUID();
-    const name = cleanName(rawName);
+    // A client that chose "continue as guest" is anonymous even if the browser
+    // still carries a signed-in cookie.
+    const account = asGuest ? null : this.#accountFor(socket);
+    const name = cleanName(account?.name || rawName);
     const player = {
       index: 0,
       token,
       name,
+      // Username of the signed-in account, or null for a guest seat.
+      account: account?.username ?? null,
       socketId: socket.id,
       connected: true,
     };
@@ -84,7 +94,7 @@ export class RoomManager {
     return { ok: true, code, token, you: 0, name };
   }
 
-  joinRoom(socket, rawCode, rawName) {
+  joinRoom(socket, rawCode, rawName, asGuest = false) {
     if (this.#roomForSocket(socket)) {
       return { ok: false, error: 'room', message: 'You are already in a room.' };
     }
@@ -104,10 +114,22 @@ export class RoomManager {
       return { ok: false, error: 'full', message: 'That room is full.' };
     }
 
+    const account = asGuest ? null : this.#accountFor(socket);
+    // One account cannot sit in both seats: that would record the same match
+    // twice and let a single player farm the ranking.
+    if (account?.username && this.#accountSeated(room, account.username)) {
+      return {
+        ok: false,
+        error: 'account',
+        message: 'That account is already playing in this room. Sign out and join as a guest.',
+      };
+    }
+
     const player = {
       index: seat,
       token: randomUUID(),
-      name: cleanName(rawName),
+      name: cleanName(account?.name || rawName),
+      account: account?.username ?? null,
       socketId: socket.id,
       connected: true,
     };
@@ -125,7 +147,7 @@ export class RoomManager {
     return { ok: true, code, token: player.token, you: seat, name: player.name };
   }
 
-  resumeRoom(socket, rawCode, rawToken) {
+  resumeRoom(socket, rawCode, rawToken, asGuest = false) {
     const code = normalizeCode(rawCode, this.config.roomCodeLength);
     const room = this.rooms.get(code);
     if (!room) {
@@ -141,6 +163,18 @@ export class RoomManager {
     }
 
     const player = room.players[seat];
+    const account = asGuest ? null : this.#accountFor(socket);
+    if (account?.username && this.#accountSeated(room, account.username, seat)) {
+      return {
+        ok: false,
+        error: 'account',
+        message: 'That account is already playing in this room.',
+      };
+    }
+    // The connection's current identity owns the seat for this match. A guest
+    // resuming a seat therefore stops that seat writing to the ranking.
+    player.account = account?.username ?? null;
+    player.name = cleanName(account?.name || 'Guest');
     if (player.socketId && player.socketId !== socket.id) {
       const previousSocket = this.io.sockets.sockets.get(player.socketId);
       // Replace the stale connection before disconnecting it, so its close
@@ -335,6 +369,45 @@ export class RoomManager {
     socket.data.seat = player.index;
   }
 
+  /** The signed-in account behind a socket, captured during the handshake. */
+  #accountFor(socket) {
+    const account = socket.data?.account;
+    if (!account || typeof account.username !== 'string') return null;
+    return account;
+  }
+
+  /** Is this account already occupying a seat other than `exceptIndex`? */
+  #accountSeated(room, username, exceptIndex = -1) {
+    return room.players.some(
+      (player) => player && player.index !== exceptIndex && player.account === username,
+    );
+  }
+
+  /**
+   * Persist the finished match for every seat that belongs to an account.
+   * Guests are simply skipped; the match itself is unaffected.
+   */
+  #recordResult(room) {
+    if (!this.recordMatch || !room.result) return;
+    const result = room.result;
+    for (const player of room.players) {
+      if (!player?.account) continue;
+      const row = result.players?.find((entry) => entry.index === player.index);
+      try {
+        this.recordMatch(player.account, {
+          won: result.winner === player.index,
+          draw: result.winner === 'draw',
+          reason: result.reason,
+          elapsedMs: result.elapsedMs,
+          stats: row?.stats ?? null,
+          progress: row?.progress ?? 0,
+        });
+      } catch (error) {
+        console.error('could not record match stats', error);
+      }
+    }
+  }
+
   #roomForSocket(socket) {
     const code = socket.data?.roomCode;
     if (!code) return null;
@@ -416,6 +489,7 @@ export class RoomManager {
       room.resultEmitted = true;
       room.result = room.game.getResult();
       this.io.to(room.code).emit('game:over', room.result);
+      this.#recordResult(room);
       if (room.loop) {
         clearInterval(room.loop);
         room.loop = null;

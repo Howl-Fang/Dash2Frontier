@@ -161,6 +161,41 @@ test('mulberry32 is deterministic and in range', () => {
   }
 });
 
+/** Group lucky cells into 4-connected clusters, with their grid coordinates. */
+function luckyClusters(map) {
+  const seen = new Set();
+  const clusters = [];
+  for (let col = 0; col < map.cols; col += 1) {
+    for (let row = 0; row < map.rows; row += 1) {
+      const index = cellIndex(col, row, map.cols);
+      if (map.cells[index] !== BLOCK.LUCKY || seen.has(index)) continue;
+      const stack = [[col, row]];
+      seen.add(index);
+      const cluster = [];
+      while (stack.length > 0) {
+        const [c, r] = stack.pop();
+        cluster.push({ col: c, row: r });
+        for (const [dc, dr] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const nc = c + dc;
+          const nr = r + dr;
+          if (nc < 0 || nc >= map.cols || nr < 0 || nr >= map.rows) continue;
+          const next = cellIndex(nc, nr, map.cols);
+          if (map.cells[next] !== BLOCK.LUCKY || seen.has(next)) continue;
+          seen.add(next);
+          stack.push([nc, nr]);
+        }
+      }
+      clusters.push(cluster);
+    }
+  }
+  return clusters;
+}
+
 test('lucky blocks spawn only in the top and bottom stretches and stay symmetric', () => {
   for (const seed of [1, 7, 42]) {
     const map = generateMap({ seed });
@@ -197,38 +232,38 @@ test('lucky blocks form multi-cell clusters and a centre pattern is applied', ()
   for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
     const map = generateMap({ seed });
     patterns.add(map.pattern);
-    const seen = new Set();
-    for (let col = 0; col < map.cols; col += 1) {
-      for (let row = 0; row < map.rows; row += 1) {
-        const index = cellIndex(col, row, map.cols);
-        if (map.cells[index] !== BLOCK.LUCKY || seen.has(index)) continue;
-        const stack = [index];
-        seen.add(index);
-        let size = 0;
-        while (stack.length > 0) {
-          const current = stack.pop();
-          size += 1;
-          const c = current % map.cols;
-          const r = Math.floor(current / map.cols);
-          for (const [dc, dr] of [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-          ]) {
-            const nc = c + dc;
-            const nr = r + dr;
-            if (nc < 0 || nc >= map.cols || nr < 0 || nr >= map.rows) continue;
-            const next = cellIndex(nc, nr, map.cols);
-            if (map.cells[next] !== BLOCK.LUCKY || seen.has(next)) continue;
-            seen.add(next);
-            stack.push(next);
-          }
-        }
-        biggestCluster = Math.max(biggestCluster, size);
-      }
+    for (const cluster of luckyClusters(map)) {
+      biggestCluster = Math.max(biggestCluster, cluster.length);
     }
   }
   assert.ok(biggestCluster >= 2, 'at least some lucky blocks should be multi-cell');
   assert.ok(patterns.size >= 2, `expected varied centre patterns, saw ${[...patterns]}`);
+});
+
+test('lucky clusters never merge into longer runs', () => {
+  // The game treats one 4-connected run as a single cluster and fires one
+  // effect per cell, so a merged pair of 3-cell clusters would pay out six
+  // effects (and 1.8 s of digging) as if it were one lucky block.
+  let biggest = 0;
+  let clusters = 0;
+  for (let index = 0; index < 25; index += 1) {
+    const map = generateMap({ seed: 100 + index * 7919 });
+    for (const cluster of luckyClusters(map)) {
+      clusters += 1;
+      biggest = Math.max(biggest, cluster.length);
+      assert.ok(
+        cluster.length <= 3,
+        `cluster of ${cluster.length} cells found on seed ${100 + index * 7919}`,
+      );
+      // A generated cluster is a straight horizontal or vertical run.
+      const rows = new Set(cluster.map((cell) => cell.row));
+      const cols = new Set(cluster.map((cell) => cell.col));
+      assert.ok(
+        rows.size === 1 || cols.size === 1,
+        `cluster is not a straight line: ${JSON.stringify(cluster)}`,
+      );
+    }
+  }
+  assert.ok(clusters > 100, `expected plenty of lucky clusters, saw ${clusters}`);
+  assert.ok(biggest >= 2, 'multi-cell clusters should still exist');
 });

@@ -7,7 +7,10 @@ import express from 'express';
 import { Server } from 'socket.io';
 
 import { CONFIG } from '../shared/config.js';
+import { createAuthRouter, createSessionMiddleware, loadSessionSecret } from './auth.js';
 import { RoomManager } from './room.js';
+import { JsonSessionStore } from './session-store.js';
+import { createUserStore } from './users.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -16,22 +19,35 @@ const callAck = (ack, payload) => {
   if (typeof ack === 'function') ack(payload);
 };
 
-export function createGameServer({ config = {} } = {}) {
+export function createGameServer({ config = {}, dataDir = path.join(ROOT, 'data') } = {}) {
   const mergedConfig = { ...CONFIG, ...config };
   const app = express();
   app.disable('x-powered-by');
 
-  app.use((req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store');
-    next();
+  const store = createUserStore({ file: path.join(dataDir, 'users.json') });
+  const sessionStore = new JsonSessionStore({ file: path.join(dataDir, 'sessions.json') });
+  const sessionMiddleware = createSessionMiddleware({
+    secret: loadSessionSecret(path.join(dataDir, 'session-secret.txt')),
+    store: sessionStore,
   });
+
+  app.use(
+    (req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      next();
+    },
+    express.json({ limit: '16kb' }),
+    sessionMiddleware,
+  );
   app.use('/shared', express.static(path.join(ROOT, 'shared')));
   app.use(express.static(path.join(ROOT, 'public'), { extensions: ['html'] }));
+  app.use(createAuthRouter({ store }));
 
   app.get('/health', (req, res) => {
     res.json({
       ok: true,
       rooms: manager.getRoomCount(),
+      accounts: store.count(),
       uptimeSeconds: Math.round(process.uptime()),
     });
   });
@@ -42,12 +58,18 @@ export function createGameServer({ config = {} } = {}) {
     pingInterval: 10_000,
     pingTimeout: 8_000,
   });
-  const manager = new RoomManager(io, mergedConfig);
+  // Share the express-session instance with the Socket.IO handshake so a socket
+  // knows which account opened it.
+  io.engine.use(sessionMiddleware);
+  const manager = new RoomManager(io, mergedConfig, {
+    recordMatch: (username, entry) => store.recordMatch(username, entry),
+  });
 
   io.on('connection', (socket) => {
+    socket.data.account = socket.request?.session?.user ?? null;
     socket.on('room:create', (payload, ack) => {
       try {
-        callAck(ack, manager.createRoom(socket, payload?.name));
+        callAck(ack, manager.createRoom(socket, payload?.name, payload?.guest === true));
       } catch (error) {
         console.error('room:create failed', error);
         callAck(ack, { ok: false, error: 'server', message: 'Could not create the room.' });
@@ -56,7 +78,7 @@ export function createGameServer({ config = {} } = {}) {
 
     socket.on('room:join', (payload, ack) => {
       try {
-        callAck(ack, manager.joinRoom(socket, payload?.code, payload?.name));
+        callAck(ack, manager.joinRoom(socket, payload?.code, payload?.name, payload?.guest === true));
       } catch (error) {
         console.error('room:join failed', error);
         callAck(ack, { ok: false, error: 'server', message: 'Could not join the room.' });
@@ -65,7 +87,12 @@ export function createGameServer({ config = {} } = {}) {
 
     socket.on('room:resume', (payload, ack) => {
       try {
-        const result = manager.resumeRoom(socket, payload?.code, payload?.token);
+        const result = manager.resumeRoom(
+          socket,
+          payload?.code,
+          payload?.token,
+          payload?.guest === true,
+        );
         callAck(ack, result);
       } catch (error) {
         console.error('room:resume failed', error);
@@ -172,7 +199,10 @@ export function createGameServer({ config = {} } = {}) {
   const close = () =>
     new Promise((resolve) => {
       manager.closeAll();
-      io.close(() => resolve());
+      io.close(() => {
+        sessionStore.close();
+        resolve();
+      });
     });
 
   return {
@@ -180,6 +210,7 @@ export function createGameServer({ config = {} } = {}) {
     httpServer,
     io,
     manager,
+    store,
     config: mergedConfig,
     listen,
     close,

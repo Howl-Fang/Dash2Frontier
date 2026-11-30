@@ -7,13 +7,16 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "audio": "node tools/make-audio.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "argon2": "^0.44.0",
     "express": "^5.3.0",
+    "express-session": "^1.19.0",
     "socket.io": "^4.8.4"
   },
   "devDependencies": {

@@ -9,11 +9,18 @@ import {
   isGoalRow,
 } from '/shared/config.js';
 import { GameAudio } from './audio.js';
+import {
+  getAuthUser,
+  initAuth,
+  refreshAccount,
+  refreshRanking,
+  renderRanking,
+  showAuthScreen,
+} from './auth.js';
 import { effectIconSvg } from './icons.js';
 import { GameRenderer } from './renderer.js';
 
 const SESSION_KEY = 'd2f.session.v1';
-const NAME_KEY = 'd2f.name.v1';
 
 const DIRECTION_KEYS = {
   KeyW: 'up',
@@ -48,23 +55,6 @@ const SKILL_ICONS = {
 
 const $ = (id) => document.getElementById(id);
 
-function readStoredName() {
-  try {
-    return localStorage.getItem(NAME_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-
-function storeName(name) {
-  try {
-    localStorage.setItem(NAME_KEY, name);
-  } catch {
-    // Ignore storage errors in privacy modes.
-  }
-}
-
-const nameInput = $('name-input');
 const codeInput = $('code-input');
 const createBtn = $('create-btn');
 const joinBtn = $('join-btn');
@@ -78,6 +68,7 @@ const copyCodeBtn = $('copy-code');
 const lobbyMessage = $('lobby-message');
 const leaveLobbyBtn = $('leave-lobby');
 const slotEls = [$('slot-0'), $('slot-1')];
+const transportBadges = [...document.querySelectorAll('[data-transport]')];
 
 const timerEl = $('timer');
 const statusLine = $('status-line');
@@ -109,11 +100,14 @@ const resultKicker = $('result-kicker');
 const resultTitle = $('result-title');
 const resultSubtitle = $('result-subtitle');
 const resultStats = $('result-stats');
+const resultRankingEl = $('result-ranking');
+const rankingListEl = $('ranking-list');
 const rematchBtn = $('rematch-btn');
 const leaveResultBtn = $('leave-result');
 const rematchNote = $('rematch-note');
 
 const screens = {
+  auth: $('screen-auth'),
   menu: $('screen-menu'),
   lobby: $('screen-lobby'),
   game: $('screen-game'),
@@ -131,10 +125,11 @@ const playerCards = [0, 1].map((index) => {
 });
 
 const audio = new GameAudio();
+audio.attachMedia({ music: $('bgm'), stinger: $('breach-sfx') });
 const renderer = new GameRenderer(canvas);
 
 const state = {
-  screen: 'menu',
+  screen: 'auth',
   code: null,
   token: null,
   you: null,
@@ -144,7 +139,9 @@ const state = {
   needsResume: false,
   resuming: false,
   leaving: false,
-  authBusy: false,
+  authReady: false,
+  guest: false,
+  roomBusy: false,
   roomPlayers: [null, null],
   players: [null, null],
   rematchReady: [false, false],
@@ -179,10 +176,6 @@ const state = {
   buildDragging: false,
   targetingPointerId: null,
 };
-
-state.name = readStoredName();
-nameInput.value = state.name;
-state.needsResume = Boolean(state.session);
 
 renderer.setYou(0);
 
@@ -269,12 +262,38 @@ function showScreen(name) {
   }
 }
 
+/**
+ * Show which transport Socket.IO ended up using, so it is obvious in the lobby
+ * (and in any screen recording) that moves travel over a WebSocket rather than
+ * long-polling. The client asks for a WebSocket first, so this normally reads
+ * "WebSocket" within the first tick.
+ */
+function updateTransportBadge() {
+  if (transportBadges.length === 0) return;
+  const name = state.connected ? socket?.io?.engine?.transport?.name : null;
+  const label =
+    name === 'websocket'
+      ? 'WebSocket'
+      : name === 'polling'
+        ? 'HTTP polling'
+        : state.session
+          ? 'Offline'
+          : 'Connecting…';
+  for (const badge of transportBadges) {
+    badge.textContent = `${label} · ${CONFIG.snapshotHz} Hz snapshots`;
+    badge.classList.toggle('is-ws', name === 'websocket');
+    badge.classList.toggle('is-polling', name === 'polling');
+    badge.classList.toggle('is-offline', !name);
+  }
+}
+
 function updateConnectionStatus() {
   const label = state.resuming ? 'Resuming…' : state.connected ? 'Online' : 'Offline';
   connectionStatus.textContent = label;
   connectionStatus.classList.toggle('is-offline', !state.connected);
   muteBtn.classList.toggle('is-muted', audio.muted);
   muteBtn.setAttribute('aria-label', audio.muted ? 'Unmute sound' : 'Mute sound');
+  updateTransportBadge();
   if (state.connected) {
     if (state.resuming) {
       netBannerText.textContent = 'Restoring your match…';
@@ -847,8 +866,8 @@ function onCanvasPointerLeave() {
 
 /* ── Screen switching / session lifecycle ───────────────────────────── */
 
-function setAuthBusy(busy) {
-  state.authBusy = busy;
+function setRoomBusy(busy) {
+  state.roomBusy = busy;
   createBtn.disabled = busy;
   joinBtn.disabled = busy;
   createBtn.textContent = busy ? 'Working…' : 'Create room';
@@ -864,8 +883,6 @@ function enterRoom(result) {
   state.name = result.name;
   state.needsResume = false;
   state.leaving = false;
-  nameInput.value = result.name;
-  storeName(result.name);
   saveSession();
   if (!state.roomPlayers[state.you]) {
     state.roomPlayers[state.you] = {
@@ -878,6 +895,9 @@ function enterRoom(result) {
   renderLobby();
   showScreen('lobby');
   updateConnectionStatus();
+  // The click that created or joined the room doubles as the gesture the
+  // browser needs before it allows the music bed to play.
+  audio.startMusic();
 }
 
 function renderLobby() {
@@ -979,8 +999,88 @@ function resetToMenu(message = '', tone = 'info') {
   state.phase = 'menu';
   clearSession();
   showScreen('menu');
+  audio.stopMusic();
   if (message) showMenuMessage(message, tone);
   updateConnectionStatus();
+  refreshRanking(getAuthUser()?.username);
+  refreshAccount();
+}
+
+/* ── Account gate ───────────────────────────────────────────────────── */
+
+function setMenuIdentity(mode) {
+  $('account-signed-in')?.classList.toggle('hidden', mode !== 'user');
+  $('account-guest')?.classList.toggle('hidden', mode !== 'guest');
+}
+
+/**
+ * Re-open Socket.IO so the next handshake carries the current session cookie.
+ * The server captures the account during the handshake, so an in-place socket
+ * would keep the old identity forever.
+ */
+function reconnectSocket() {
+  if (!socket) return;
+  state.connected = false;
+  updateConnectionStatus();
+  socket.disconnect();
+  socket.connect();
+}
+
+function enterMenu({ reconnect = false } = {}) {
+  state.authReady = true;
+  state.needsResume = Boolean(state.session);
+  showScreen('menu');
+  renderRanking(rankingListEl, { highlight: getAuthUser()?.username });
+  if (reconnect) {
+    reconnectSocket();
+  } else if (state.connected && state.needsResume) {
+    attemptResume();
+  }
+}
+
+function onAuthUser(user, meta = {}) {
+  state.name = user.name;
+  state.guest = false;
+  setMenuIdentity('user');
+  showMenuMessage('');
+  enterMenu({ reconnect: !meta.restored });
+}
+
+function onAuthGuest() {
+  state.name = 'Guest';
+  state.guest = true;
+  setMenuIdentity('guest');
+  showMenuMessage('Welcome, Guest — create or join a room to start.', 'info');
+  enterMenu({ reconnect: true });
+}
+
+function onAuthSignedOut(meta = {}) {
+  state.authReady = false;
+  state.name = '';
+  state.guest = false;
+  state.needsResume = false;
+  setMenuIdentity('none');
+  audio.stopMusic();
+  if (meta.initial) {
+    showScreen('auth');
+  } else {
+    // Explicit sign-out: drop the room resume token and any match state.
+    resetGameView();
+    clearSession();
+    state.code = null;
+    state.token = null;
+    state.you = null;
+    state.roomPlayers = [null, null];
+    state.players = [null, null];
+    showMenuMessage('');
+    showScreen('auth');
+    reconnectSocket();
+  }
+  showAuthScreen({
+    message: meta.message || '',
+    focus: true,
+    resetMode: !meta.initial,
+  });
 }
 
 async function leaveCurrentRoom() {
@@ -1003,20 +1103,22 @@ async function leaveCurrentRoom() {
 /* ── Lobby actions ──────────────────────────────────────────────────── */
 
 function requestedName() {
-  return nameInput.value.trim().slice(0, 16) || 'MINER';
+  // Signed-in players always play under their account name; guests are
+  // deliberately anonymous and never appear on the ranking.
+  return getAuthUser()?.name || 'Guest';
 }
 
 async function createRoom() {
-  if (state.authBusy) return;
+  if (state.roomBusy) return;
   if (!socket?.connected) {
     showMenuMessage('Still connecting to the mine. Try again in a moment.', 'info');
     return;
   }
   const name = requestedName();
-  setAuthBusy(true);
+  setRoomBusy(true);
   showMenuMessage('Opening a new shaft…', 'info');
-  const result = await emitAck('room:create', { name });
-  setAuthBusy(false);
+  const result = await emitAck('room:create', { name, guest: state.guest });
+  setRoomBusy(false);
   if (!result.ok) {
     showMenuMessage(result.message || 'Could not create a room.', 'error');
     return;
@@ -1025,7 +1127,7 @@ async function createRoom() {
 }
 
 async function joinRoom() {
-  if (state.authBusy) return;
+  if (state.roomBusy) return;
   const code = codeInput.value.trim().replace(/\D/g, '');
   if (code.length !== CONFIG.roomCodeLength) {
     showMenuMessage(`Enter the full ${CONFIG.roomCodeLength}-digit room code.`, 'error');
@@ -1036,10 +1138,10 @@ async function joinRoom() {
     return;
   }
   const name = requestedName();
-  setAuthBusy(true);
+  setRoomBusy(true);
   showMenuMessage('Finding that shaft…', 'info');
-  const result = await emitAck('room:join', { code, name });
-  setAuthBusy(false);
+  const result = await emitAck('room:join', { code, name, guest: state.guest });
+  setRoomBusy(false);
   if (!result.ok) {
     showMenuMessage(result.message || 'Could not join that room.', 'error');
     return;
@@ -1057,7 +1159,7 @@ async function attemptResume() {
   state.needsResume = true;
   updateConnectionStatus();
   const { code, token } = state.session;
-  const result = await emitAck('room:resume', { code, token }, 5000);
+  const result = await emitAck('room:resume', { code, token, guest: state.guest }, 5000);
   state.resuming = false;
   if (!result.ok) {
     state.needsResume = false;
@@ -1110,6 +1212,9 @@ function setupSocket() {
     return;
   }
   socket = window.io({
+    // Ask for a WebSocket first; HTTP polling remains the fallback for
+    // restrictive networks, but the upgrade no longer has to happen first.
+    transports: ['websocket', 'polling'],
     reconnection: true,
     reconnectionDelay: 600,
     reconnectionDelayMax: 3500,
@@ -1119,7 +1224,11 @@ function setupSocket() {
   socket.on('connect', () => {
     state.connected = true;
     updateConnectionStatus();
-    if (state.needsResume || (state.session && !state.code)) {
+    socket.io.engine.on('upgrade', (transport) => {
+      console.info('[d2f] socket transport upgraded to', transport.name);
+      updateTransportBadge();
+    });
+    if (state.authReady && (state.needsResume || (state.session && !state.code))) {
       attemptResume();
     } else {
       hideNetBannerWhenSettled();
@@ -1197,6 +1306,7 @@ function onRoomClosed(payload) {
 
 function onGameInit(payload) {
   if (!payload?.map) return;
+  audio.startMusic();
   cancelTargeting();
   state.code = payload.code;
   state.you = payload.you;
@@ -1910,7 +2020,12 @@ function showResult(result) {
 
   resultOverlay.classList.remove('hidden');
   updateRematchUi();
-  audio[(isDraw ? 'draw' : isWin ? 'win' : 'lose')]();
+  renderRanking(resultRankingEl, { highlight: getAuthUser()?.username, limit: 10 });
+  // The breach stinger is one of the two shipped .wav files; the other endings
+  // use the synthesised cue so the two never fight for the same moment.
+  audio.stopMusic();
+  if (!isDraw && isWin && result.reason === 'breach') audio.playStinger();
+  else audio[(isDraw ? 'draw' : isWin ? 'win' : 'lose')]();
   window.setTimeout(() => rematchBtn.focus({ preventScroll: true }), 80);
 }
 
@@ -2199,11 +2314,10 @@ function initUi() {
     submitExamAnswers();
   });
 
-  nameInput.addEventListener('keydown', (event) => {
+  codeInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      if (codeInput.value.trim()) joinRoom();
-      else createRoom();
+      joinRoom();
     }
   });
   codeInput.addEventListener('input', () => {
@@ -2212,9 +2326,10 @@ function initUi() {
       .slice(0, CONFIG.roomCodeLength);
     showMenuMessage('');
   });
-  nameInput.addEventListener('input', () => {
-    showMenuMessage('');
-    storeName(nameInput.value.trim().slice(0, 16));
+  $('guest-signin-button')?.addEventListener('click', () => {
+    audio.click();
+    showScreen('auth');
+    showAuthScreen({ focus: true });
   });
   for (const button of [createBtn, joinBtn, rematchBtn, copyCodeBtn, leaveLobbyBtn, leaveResultBtn]) {
     button.addEventListener('pointerenter', () => audio.unlock(), { once: true });
@@ -2245,6 +2360,17 @@ function initUi() {
 
 initUi();
 setupSocket();
+
+// The gate resolves the cookie session before showing the menu. Guests can
+// skip it, but only signed-in players write to the ranking.
+initAuth({
+  onUser: onAuthUser,
+  onGuest: onAuthGuest,
+  onSignedOut: onAuthSignedOut,
+}).catch(() => {
+  showScreen('auth');
+  showAuthScreen({ message: 'The mine is offline. Check the server and try again.' });
+});
 
 // Read-only inspection hook used by the browser playtest scripts. It is only
 // installed when the page is opened with ?debug=1.
