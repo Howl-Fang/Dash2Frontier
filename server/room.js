@@ -17,8 +17,7 @@ function cleanName(raw) {
   return name || 'Guest';
 }
 
-/** Room codes are 5 digits. Non-numeric characters are ignored, so a pasted
- * code with spaces still works, and leading zeros are preserved. */
+// Room code is 5 digit, other char dropped and zero kept
 export function normalizeCode(raw, length) {
   return String(raw ?? '')
     .replace(/\D/g, '')
@@ -39,8 +38,7 @@ export class RoomManager {
     this.io = io;
     this.config = { ...CONFIG, ...config };
     this.rooms = new Map();
-    // Optional hook: called with (username, matchSummary) when a match ends, so
-    // signed-in players accumulate statistics without trusting the client.
+    // Optional hook, called with username and match summary at match end
     this.recordMatch =
       typeof services?.recordMatch === 'function' ? services.recordMatch : null;
   }
@@ -59,15 +57,14 @@ export class RoomManager {
 
     const code = this.#newCode();
     const token = randomUUID();
-    // A client that chose "continue as guest" is anonymous even if the browser
-    // still carries a signed-in cookie.
+    // Guest seat anonymous even if browser have account cookie
     const account = asGuest ? null : this.#accountFor(socket);
     const name = cleanName(account?.name || rawName);
     const player = {
       index: 0,
       token,
       name,
-      // Username of the signed-in account, or null for a guest seat.
+      // Account username, or null for guest seat
       account: account?.username ?? null,
       socketId: socket.id,
       connected: true,
@@ -115,8 +112,7 @@ export class RoomManager {
     }
 
     const account = asGuest ? null : this.#accountFor(socket);
-    // One account cannot sit in both seats: that would record the same match
-    // twice and let a single player farm the ranking.
+    // One account cannot sit in both seat, stat would record twice
     if (account?.username && this.#accountSeated(room, account.username)) {
       return {
         ok: false,
@@ -139,8 +135,7 @@ export class RoomManager {
     this.#emitRoomUpdate(room);
 
     if (room.players.filter(Boolean).length === 2) {
-      // Let the join acknowledgement and lobby update reach the client before
-      // the match payload starts the countdown.
+      // Send join ack and lobby update before match payload
       setTimeout(() => this.#startGame(room), 80);
     }
 
@@ -171,14 +166,12 @@ export class RoomManager {
         message: 'That account is already playing in this room.',
       };
     }
-    // The connection's current identity owns the seat for this match. A guest
-    // resuming a seat therefore stops that seat writing to the ranking.
+    // Current connection identity own seat for this match
     player.account = account?.username ?? null;
     player.name = cleanName(account?.name || 'Guest');
     if (player.socketId && player.socketId !== socket.id) {
       const previousSocket = this.io.sockets.sockets.get(player.socketId);
-      // Replace the stale connection before disconnecting it, so its close
-      // handler cannot mark the freshly resumed player as offline.
+      // Replace stale connection before its close handler run
       player.socketId = socket.id;
       if (previousSocket) previousSocket.disconnect(true);
     } else {
@@ -369,24 +362,21 @@ export class RoomManager {
     socket.data.seat = player.index;
   }
 
-  /** The signed-in account behind a socket, captured during the handshake. */
+  // Account behind socket, captured during handshake
   #accountFor(socket) {
     const account = socket.data?.account;
     if (!account || typeof account.username !== 'string') return null;
     return account;
   }
 
-  /** Is this account already occupying a seat other than `exceptIndex`? */
+  // True when account already hold seat other than exceptIndex
   #accountSeated(room, username, exceptIndex = -1) {
     return room.players.some(
       (player) => player && player.index !== exceptIndex && player.account === username,
     );
   }
 
-  /**
-   * Persist the finished match for every seat that belongs to an account.
-   * Guests are simply skipped; the match itself is unaffected.
-   */
+  // Persist finished match for every seat owned by account; guest seat skipped
   #recordResult(room) {
     if (!this.recordMatch || !room.result) return;
     const result = room.result;
@@ -474,8 +464,7 @@ export class RoomManager {
       this.io.to(room.code).emit('game:fx', { events });
     }
 
-    // Simulation still runs every tick; snapshots are rate-limited so a slow
-    // link is not flooded with 30 full state payloads per second.
+    // Simulation run every tick, but snapshot rate limited
     const snapshotInterval = 1000 / Math.max(1, this.config.snapshotHz || 30);
     const finishing = room.game.phase === 'finished' && !room.resultEmitted;
     if (!finishing && now - (room.lastSnapshotAt || 0) < snapshotInterval - 2) return;

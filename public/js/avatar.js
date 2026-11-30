@@ -1,15 +1,5 @@
-// ── 沿用 Lab5 的代码 ────────────────────────────────────────────────
-// 本文件移植自 COMP4021 Lab 5《The Game Room》的 public/scripts/avatar.js。
-// 分类、动物名和 emoji 码点与 lab5 完全一致，顺序也保持一致。
-//
-// 两处必要的改写（因为本项目没有 jQuery）：
-//   * lab5 的 populate() 用 jQuery 生成 <optgroup>/<option>，这里改用原生 DOM。
-//   * lab5 的 getCode() 返回 HTML 实体字符串（如 "&#128057;"）交给 $().html()
-//     解码；这里直接用 String.fromCodePoint() 返回 emoji 字符，可以安全地写进
-//     textContent。
-// ────────────────────────────────────────────────────────────────────
+// From lab5
 
-// 值为 lab5 中 "&#128057;" 形式的十进制码点。
 const AVATARS = {
   'Land Animals': {
     Hamster: 128057,
@@ -75,11 +65,9 @@ const AVATARS = {
   },
 };
 
-// lab5 的兜底头像：&#128683;（no entry）
 const FALLBACK = 128683;
 
 export const Avatar = (() => {
-  /** 把头像列表填进 <select>；等价于 lab5 的 Avatar.populate()。 */
   const populate = (select) => {
     if (!select) return;
     for (const category of Object.keys(AVATARS)) {
@@ -95,7 +83,6 @@ export const Avatar = (() => {
     }
   };
 
-  /** 头像名 -> emoji；等价于 lab5 的 Avatar.getCode()。 */
   const getCode = (name) => {
     for (const category of Object.keys(AVATARS)) {
       if (Object.hasOwn(AVATARS[category], name)) {

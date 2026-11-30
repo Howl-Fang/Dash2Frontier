@@ -1,14 +1,3 @@
-// Deterministic offline audio generator for the two sound files the project
-// ships with:
-//
-//   public/audio/frontier-theme.wav  — 8 s seamless loop, low industrial pulse
-//   public/audio/gate-breach.wav     — 1.9 s victory stinger
-//
-// Both are plain 16-bit mono PCM WAVs, so they play through a bare <audio>
-// element in every browser. Run `npm run audio` to regenerate them; the output
-// is fully deterministic (seeded noise), so the files in the repo can be
-// reproduced byte-for-byte.
-
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +8,6 @@ const SAMPLE_RATE = 22_050;
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
-/** Small deterministic PRNG so regenerated files are identical. */
 function mulberry32(seed) {
   let state = seed >>> 0;
   return () => {
@@ -41,8 +29,8 @@ function writeWav(filePath, samples) {
   buffer.write('WAVE', 8, 'ascii');
   buffer.write('fmt ', 12, 'ascii');
   buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20); // PCM
-  buffer.writeUInt16LE(1, 22); // mono
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
   buffer.writeUInt32LE(SAMPLE_RATE, 24);
   buffer.writeUInt32LE(SAMPLE_RATE * 2, 28);
   buffer.writeUInt16LE(2, 32);
@@ -59,7 +47,6 @@ function writeWav(filePath, samples) {
 
 const midiToFreq = (note) => 440 * 2 ** ((note - 69) / 12);
 
-/** One-pole low-pass, used to keep the synth dull and warm rather than harsh. */
 function lowpass(samples, cutoffHz) {
   const alpha = 1 - Math.exp((-2 * Math.PI * cutoffHz) / SAMPLE_RATE);
   let previous = 0;
@@ -111,7 +98,6 @@ const addNoise = (
     const white = random() * 2 - 1;
     const shaped = bright ? white - previous * 0.9 : white * 0.6 + previous * 0.4;
     previous = white;
-    // A short attack keeps a sample that starts at t = 0 from clicking.
     const open = Math.min(1, (i - first) / attackSamples);
     buffer[i] += shaped * amplitude * Math.exp(-t * decay) * open;
   }
@@ -136,20 +122,18 @@ const addSnare = (buffer, start, amplitude = 0.16) => {
   addSine(buffer, start, 0.12, 185, amplitude * 0.5, { attack: 0.002, release: 0.05 });
 };
 
-/* ── Theme: 120 BPM, four bars, A minor ─────────────────────────────── */
 
 function buildTheme() {
   const bpm = 120;
-  const beat = 60 / bpm; // 0.5 s
-  const bar = beat * 4; // 2 s
+  const beat = 60 / bpm;
+  const bar = beat * 4;
   const bars = 4;
-  const loopSeconds = bar * bars; // 8 s
+  const loopSeconds = bar * bars;
   const tailSeconds = 0.9;
 
   const total = Math.round((loopSeconds + tailSeconds) * SAMPLE_RATE);
   const buffer = new Float32Array(total);
 
-  // Four-bar progression: Am – Am – F – G, played low and slow.
   const chords = [
     { root: 'A1', notes: ['A3', 'C4', 'E4'] },
     { root: 'A1', notes: ['A3', 'C4', 'E4'] },
@@ -161,7 +145,6 @@ function buildTheme() {
     const barStart = barIndex * bar;
     const chord = chords[barIndex];
 
-    // Pad: soft, slowly swelling chord that carries the loop.
     for (const note of chord.notes) {
       addSine(buffer, barStart, bar, noteName(note), 0.05, {
         attack: 0.35,
@@ -170,8 +153,6 @@ function buildTheme() {
       });
     }
 
-    // Bass: eight eighth-notes per bar on the chord root, with an accent on
-    // beats 1 and 3 so the loop has a pulse without a drum-machine feel.
     for (let step = 0; step < 8; step += 1) {
       const accent = step % 4 === 0 ? 1 : step % 2 === 0 ? 0.72 : 0.5;
       addSine(buffer, barStart + step * (beat / 2), beat * 0.42, noteName(chord.root), 0.17 * accent, {
@@ -184,7 +165,6 @@ function buildTheme() {
       });
     }
 
-    // Kick on 1 and 3, snare on 2 and 4, hats on every eighth.
     addKick(buffer, barStart, 0.55);
     addKick(buffer, barStart + beat * 2, 0.45);
     addSnare(buffer, barStart + beat, 0.14);
@@ -196,14 +176,12 @@ function buildTheme() {
       });
     }
 
-    // A single metallic pick on the "and" of 4 keeps the bar from feeling flat.
     addSine(buffer, barStart + beat * 3.5, 0.3, noteName(chord.notes[2]) * 4, 0.03, {
       attack: 0.004,
       release: 0.22,
     });
   }
 
-  // Fold the ringing tail back onto the start so the loop is seamless.
   const loopSamples = Math.round(loopSeconds * SAMPLE_RATE);
   const tailSamples = total - loopSamples;
   for (let i = 0; i < tailSamples; i += 1) buffer[i] += buffer[loopSamples + i];
@@ -214,8 +192,6 @@ function buildTheme() {
   const gain = peak > 0 ? 0.72 / peak : 1;
   for (let i = 0; i < loop.length; i += 1) loop[i] *= gain;
 
-  // 3 ms raised edges: the loop point is now guaranteed click-free even though
-  // the folded-in tail leaves a non-zero value on the first sample.
   const edge = Math.round(0.003 * SAMPLE_RATE);
   for (let i = 0; i < edge; i += 1) {
     const ramp = i / edge;
@@ -225,17 +201,14 @@ function buildTheme() {
   return loop;
 }
 
-/* ── Stinger: the gate breaches ─────────────────────────────────────── */
 
 function buildStinger() {
   const seconds = 1.9;
   const buffer = new Float32Array(Math.round(seconds * SAMPLE_RATE));
 
-  // Low impact.
   addKick(buffer, 0, 0.85);
   addSine(buffer, 0, 0.7, 55, 0.4, { attack: 0.004, release: 0.45 });
 
-  // Rising arpeggio that lands on a long A.
   const notes = ['A4', 'C5', 'E5', 'A5'];
   notes.forEach((note, index) => {
     addSine(buffer, 0.06 + index * 0.12, index === notes.length - 1 ? 1.1 : 0.34, noteName(note), 0.2, {
@@ -252,13 +225,10 @@ function buildStinger() {
     );
   });
 
-  // A short hiss that rises with the arpeggio, like a drill breaking through.
   addNoise(buffer, 0.02, 0.55, 0.18, { decay: 6, bright: true });
 
-  // Final shimmer.
   addSine(buffer, 0.62, 1.1, noteName('A6'), 0.05, { attack: 0.12, release: 0.8 });
 
-  // Tail fade so the file never clips on the last sample.
   const fade = Math.round(0.25 * SAMPLE_RATE);
   for (let i = 0; i < fade; i += 1) {
     buffer[buffer.length - fade + i] *= 1 - i / fade;

@@ -116,7 +116,6 @@ kbd {
   box-shadow: 0 0 8px currentColor;
 }
 
-/* ── Ambient background ─────────────────────────────────────────────── */
 
 .ambient {
   position: fixed;
@@ -204,7 +203,6 @@ kbd {
   }
 }
 
-/* ── Shared screen and panel chrome ─────────────────────────────────── */
 
 .screen {
   position: relative;
@@ -422,7 +420,6 @@ input:focus-visible {
   transform: rotate(-45deg);
 }
 
-/* ── Menu ───────────────────────────────────────────────────────────── */
 
 .screen-menu {
   display: flex;
@@ -654,8 +651,7 @@ input:focus-visible {
   box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.1);
 }
 
-/* lab5 的注册表单用 <select> 选头像（public/index.html:31），
-   这里给它补上与 .field input 一致的深色控件外观。 */
+/* From lab5: avatar select in register form */
 .field select {
   width: 100%;
   height: 47px;
@@ -784,7 +780,6 @@ input:focus-visible {
   background: var(--line);
 }
 
-/* ── Lobby ──────────────────────────────────────────────────────────── */
 
 .screen-lobby {
   display: flex;
@@ -1081,7 +1076,6 @@ input:focus-visible {
   min-width: 150px;
 }
 
-/* ── Game shell ─────────────────────────────────────────────────────── */
 
 .screen-game {
   display: grid;
@@ -1231,8 +1225,6 @@ input:focus-visible {
   transition: width 0.18s linear;
 }
 
-/* Energy is a single wide bar: the label sits at one end and the number is
-   printed inside the track instead of on a separate row. */
 .energy-meter {
   position: relative;
   display: flex;
@@ -1293,7 +1285,6 @@ input:focus-visible {
   letter-spacing: 0.04em;
 }
 
-/* ── Status chips (icon-first, one row, fade the overflow) ──────────── */
 .buff-row {
   display: flex;
   flex-wrap: nowrap;
@@ -1678,7 +1669,6 @@ input:focus-visible {
   text-transform: uppercase;
 }
 
-/* ── Game stage ─────────────────────────────────────────────────────── */
 
 .stage {
   position: relative;
@@ -1938,7 +1928,6 @@ input:focus-visible {
   animation: toast-out 0.26s ease both;
 }
 
-/* Lucky-block reveal card: icon, effect name, and where the roll landed. */
 .field-note.is-lucky {
   display: flex;
   align-items: center;
@@ -2171,7 +2160,6 @@ input:focus-visible {
   }
 }
 
-/* ── Skill deck ─────────────────────────────────────────────────────── */
 
 .skill-deck {
   display: grid;
@@ -2399,7 +2387,6 @@ input:focus-visible {
   text-transform: uppercase;
 }
 
-/* ── Result overlay ─────────────────────────────────────────────────── */
 
 .result-overlay {
   position: fixed;
@@ -2570,7 +2557,6 @@ input:focus-visible {
   text-transform: uppercase;
 }
 
-/* ── Network / transition chrome ────────────────────────────────────── */
 
 .net-banner {
   position: fixed;
@@ -2623,7 +2609,6 @@ input:focus-visible {
   }
 }
 
-/* ── Responsive ─────────────────────────────────────────────────────── */
 
 @media (max-width: 1050px) {
   .hud {
@@ -2973,7 +2958,6 @@ input:focus-visible {
   }
 }
 
-/* ── Accounts, gate and ranking ─────────────────────────────────── */
 
 .account-card {
   display: grid;
@@ -3212,7 +3196,6 @@ input:focus-visible {
   }
 }
 
-/* ── Account gate ───────────────────────────────────────────────────── */
 
 .screen-auth {
   display: flex;

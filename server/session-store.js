@@ -1,13 +1,5 @@
-// A tiny file-backed express-session store.
-//
-// express-session's default MemoryStore keeps every session in the server
-// process, so `node --watch` (and any real restart) silently signs every player
-// out. The course project already persists accounts to a JSON file, so sessions
-// get the same treatment: plain JSON, written atomically, pruned on load.
-//
-// Writes triggered by sign-in / sign-out are synchronous so a restart right
-// after signing in cannot lose the session. Rolling-session "touch" calls are
-// frequent, so those are debounced into one write.
+// File backed express session store
+// Sessions survive restart and expire with cookie
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -29,7 +21,7 @@ export class JsonSessionStore extends session.Store {
     this.#load();
   }
 
-  /** When this session expires. express-session keeps cookie.expires in sync. */
+  // Expiry time for one session
   #expiryFor(sess) {
     const expires = sess?.cookie?.expires;
     const time = expires instanceof Date ? expires.getTime() : new Date(expires).getTime();
@@ -39,7 +31,7 @@ export class JsonSessionStore extends session.Store {
   #load() {
     if (!existsSync(this.file)) return;
     try {
-      // Editors on Windows like to add a BOM; JSON.parse rejects it.
+      // Windows editors may add BOM, JSON.parse reject it
       const text = readFileSync(this.file, 'utf8').replace(/^\uFEFF/, '');
       const raw = JSON.parse(text);
       const now = this.clock();
@@ -50,8 +42,7 @@ export class JsonSessionStore extends session.Store {
         this.sessions.set(sid, { expiresAt, data: entry.data });
       }
     } catch (error) {
-      // Same policy as users.json: keep the broken file and boot with no
-      // sessions rather than failing to start the game server.
+      // Keep broken file and boot with no sessions
       const backup = `${this.file}.corrupt-${this.clock()}`;
       try {
         renameSync(this.file, backup);
@@ -75,7 +66,7 @@ export class JsonSessionStore extends session.Store {
       this.flushTimer = null;
     }
     this.#prune();
-    // Do not create an empty sessions.json just because the server booted.
+    // Do not create empty sessions.json just because server booted
     if (this.sessions.size === 0 && !existsSync(this.file)) return;
     const payload = JSON.stringify(
       {
@@ -93,7 +84,7 @@ export class JsonSessionStore extends session.Store {
     const dir = path.dirname(this.file);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
     const tmp = `${this.file}.${process.pid}.tmp`;
-    // Session ids are credentials: keep the file owner-only.
+    // Session ids are credentials, so file owner only
     writeFileSync(tmp, payload, { mode: 0o600 });
     renameSync(tmp, this.file);
   }
@@ -125,7 +116,7 @@ export class JsonSessionStore extends session.Store {
   set(sid, sess, callback) {
     this.sessions.set(sid, { expiresAt: this.#expiryFor(sess), data: sess });
     try {
-      // Sign-in and registration must hit the disk before the response.
+      // Sign in and register must reach disk before response
       this.#flush();
       callback(null);
     } catch (error) {
@@ -175,7 +166,7 @@ export class JsonSessionStore extends session.Store {
     );
   }
 
-  /** Flush any pending touch write; used when the game server shuts down. */
+  // Flush pending touch writes on shutdown
   close() {
     if (this.flushTimer) {
       clearTimeout(this.flushTimer);

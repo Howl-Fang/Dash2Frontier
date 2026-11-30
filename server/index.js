@@ -58,8 +58,7 @@ export function createGameServer({ config = {}, dataDir = path.join(ROOT, 'data'
     pingInterval: 10_000,
     pingTimeout: 8_000,
   });
-  // Share the express-session instance with the Socket.IO handshake so a socket
-  // knows which account opened it.
+  // As handshake reads same session, socket know its account
   io.engine.use(sessionMiddleware);
   const manager = new RoomManager(io, mergedConfig, {
     recordMatch: (username, entry) => store.recordMatch(username, entry),

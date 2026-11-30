@@ -67,7 +67,6 @@ const ackFor = (socket, event, payload, timeout = 4000) =>
     });
   });
 
-/* ── Hashing and validation ─────────────────────────────────────────── */
 
 test('passwords hash to a verifiable scrypt string and never match another password', async () => {
   const hash = await hashPassword('correct horse');
@@ -144,7 +143,6 @@ test('the user store rejects duplicates, verifies sign-ins and ranks players', a
 
     const ranking = store.ranking(10);
     assert.equal(ranking.length, 2);
-    // Both have one win; the higher win rate breaks the tie.
     assert.equal(ranking[0].username, 'bob');
     assert.equal(ranking[0].rank, 1);
     assert.equal(ranking[0].wins, 1);
@@ -163,7 +161,6 @@ test('the user store rejects duplicates, verifies sign-ins and ranks players', a
     assert.ok(Math.abs(adaRow.winRate - 0.5) < 1e-9);
     assert.equal(ranking[1].username, 'ada');
 
-    // A new store instance reads the same file back.
     const reopened = createUserStore({ file: path.join(dir, 'users.json') });
     assert.equal(reopened.count(), 2);
     assert.equal(reopened.ranking(1)[0].username, 'bob');
@@ -204,7 +201,6 @@ test('a corrupt sessions file is backed up instead of failing to start', () => {
   }
 });
 
-/* ── HTTP endpoints ─────────────────────────────────────────────────── */
 
 test('register, validate, sign out and sign in over HTTP with a real session cookie', async () => {
   const dir = makeDataDir();
@@ -296,7 +292,6 @@ test('a signed-in session survives a server restart', async () => {
   }
 });
 
-/* ── Socket + session integration ───────────────────────────────────── */
 
 test('a signed-in player has their seat and stats recorded after a match', async () => {
   const dir = makeDataDir();
@@ -397,8 +392,6 @@ test('one account cannot occupy both seats in the same room', async () => {
     assert.equal(blocked.ok, false);
     assert.equal(blocked.error, 'account');
 
-    // Choosing guest mode is an explicit opt-out of the cookie identity, so
-    // the same browser can take the other seat without double-counting stats.
     const guestJoined = await ackFor(second, 'room:join', {
       code: created.code,
       guest: true,

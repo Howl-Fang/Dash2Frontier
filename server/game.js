@@ -26,7 +26,7 @@ const round = (value, places = 2) => {
 const isDiggable = (block) => block !== BLOCK.EMPTY && block !== BLOCK.BEDROCK;
 const isSolid = (block) => block !== BLOCK.EMPTY;
 
-/** Every timer stored under player.buffs that ticks down each update. */
+// Buff timers tick down every update
 const TIMED_BUFFS = Object.freeze([
   'overdrive',
   'cryo',
@@ -142,7 +142,7 @@ export class Game {
     return this.players[index];
   }
 
-  /** Questions for the player's live exam, or null. Sent once, never per tick. */
+  // Live exam questions or null, sent once
   examPayload(index) {
     const player = this.players[index];
     if (!player?.exam) return null;
@@ -161,7 +161,7 @@ export class Game {
     const player = this.players[index];
     if (!player || !player.connected) return { ok: false, error: 'inactive' };
 
-    // Hijack locks the wheel: releasing or turning is ignored until it expires.
+    // Hijack locks wheel, so release or turn ignored until it expires
     if (player.buffs.hijack > 0) return { ok: true, locked: true };
 
     if (direction === null) {
@@ -170,12 +170,10 @@ export class Game {
     }
     if (!DIRECTIONS[direction]) return { ok: false, error: 'direction' };
 
-    // The Invert debuff flips the face as well, so the drill follows the
-    // direction the miner actually walks in.
+    // Invert also flips face, so drill follow walk direction
     const facing = player.buffs.invert > 0 ? oppositeDirection(direction) : direction;
     if (player.facing !== facing) {
-      // Turning away abandons the current block. The next tick picks the new
-      // face in front of the miner, starting from zero progress.
+      // Turn abandons block, next tick start new face
       player.facing = facing;
       player.mining = null;
     }
@@ -183,10 +181,7 @@ export class Game {
     return { ok: true };
   }
 
-  /**
-   * Hidden cheat mode. Enabling it grants instant mining and bedrock breaking
-   * for as long as it stays on, and hard-freezes the rival for a short burst.
-   */
+  // Hidden cheat mode: instant mine, bedrock break, rival freeze
   setCheat(index, enabled) {
     const player = this.players[index];
     if (!player) return { ok: false, error: 'inactive', message: 'No miner there.' };
@@ -251,7 +246,7 @@ export class Game {
       if (player.buffs.qte <= 0) {
         player.thawProgress = 0;
       } else {
-        // The thaw meter drains quickly, so tapping has to be sustained.
+        // Thaw meter drain fast, so tapping must be sustained
         player.thawProgress = Math.max(
           0,
           player.thawProgress - EFFECTS.freeze.decayPerSecond * dt,
@@ -282,12 +277,12 @@ export class Game {
   }
 
   #updatePlayer(player, dt) {
-    // Cheat freeze and the QTE freeze are hard stops: no movement, no mining.
+    // Cheat freeze and QTE freeze are hard stop, no move and no mine
     if (player.buffs.freeze > 0 || player.buffs.qte > 0) {
       player.mining = null;
       return;
     }
-    // Hijack keeps the drill running in the locked direction.
+    // Hijack keep drill running in locked direction
     if (player.buffs.hijack > 0 && !player.heldDir) {
       player.heldDir = player.facing;
     }
@@ -300,8 +295,7 @@ export class Game {
           player.facing = effective;
           player.mining = null;
         }
-        // Gentle lane centring makes one-cell tunnels forgiving without
-        // snapping the player to the grid.
+        // Lane centring keep one cell tunnels forgiving
         const assist = this.config.laneAssistSpeed * dt;
         if (direction.dx !== 0) {
           const targetY = Math.round(player.y - 0.5) + 0.5;
@@ -348,10 +342,7 @@ export class Game {
     this.#updateMining(player, dt);
   }
 
-  /**
-   * Move along one axis in small substeps. Solid cells stop the collision box
-   * flush against their face; no part of the miner can enter a block.
-   */
+  // Move one axis in small substep, solid cell stop box
   #moveAxis(player, axis, delta) {
     if (!delta) return false;
     const h = this.config.playerHalfSize;
@@ -523,10 +514,7 @@ export class Game {
     return hyper * overdrive * cryo * hijack * balance * examPass * examFail;
   }
 
-  /**
-   * The block the miner is currently facing and touching. Mining continues
-   * automatically while this face remains selected, even with no key held.
-   */
+  // Block miner faces, mining continue while it stay selected
   #findMiningTarget(player) {
     const direction = DIRECTIONS[player.facing];
     if (!direction) return null;
@@ -555,7 +543,7 @@ export class Game {
 
     if (col < 0 || col >= this.map.cols || row < 0 || row >= this.map.rows) return null;
     const block = this.map.cells[cellIndex(col, row, this.map.cols)];
-    // Cheat mode lets the miner chew through bedrock as well.
+    // Cheat mode also break bedrock
     if (!isDiggable(block) && !(player.cheat && block === BLOCK.BEDROCK)) return null;
     return { col, row, block };
   }
@@ -604,7 +592,7 @@ export class Game {
       return;
     }
 
-    // Cheat mode skips the timer entirely: one block per tick.
+    // Cheat mode skip timer entirely, one block per tick
     if (player.cheat) {
       player.mining = null;
       this.#breakTarget(player, current);
@@ -615,17 +603,11 @@ export class Game {
     if (current.elapsed < current.baseTime) return;
 
     player.mining = null;
-    // The miner stays exactly where they are. Holding the direction is what
-    // walks them into the cleared cell afterwards.
+    // Miner stay put, holding direction walk into cell
     this.#breakTarget(player, current);
   }
 
-  /**
-   * Break the current face. A lucky block is one cluster: the whole cluster is
-   * cleared in one dig (its dig time scales with the cluster size) and every
-   * cell rolls its own outcome at the same time. Echo Form adds one extra block
-   * straight ahead, as usual.
-   */
+  // Break current face, lucky cluster clear and roll as one dig; echo form add block straight ahead
   #breakTarget(player, target) {
     if (target.block === BLOCK.LUCKY) {
       const cluster = this.#luckyCluster(target.col, target.row);
@@ -647,7 +629,7 @@ export class Game {
       }
     }
 
-    // Echo Form adds one extra block straight ahead.
+    // Echo Form add one more block
     if (player.buffs.echo <= 0) return;
     const direction = DIRECTIONS[player.facing];
     if (!direction) return;
@@ -662,7 +644,7 @@ export class Game {
     this.#breakBlock(echoIndex, col, row, echoBlock, player, 'echo');
   }
 
-  /** All 4-connected lucky cells around one cell (the cluster it belongs to). */
+  // 4 connected lucky cells around one cell
   #luckyCluster(col, row) {
     const { cols, rows } = this.map;
     const start = cellIndex(col, row, cols);
@@ -716,7 +698,7 @@ export class Game {
       block,
       method,
     });
-    // Blasting never detonates a lucky block; only actually digging it does.
+    // Blast never detonate lucky block, only real dig does
     if (triggerLucky && block === BLOCK.LUCKY && method !== 'blast') {
       this.#triggerLucky(player, col, row);
     }
@@ -740,18 +722,14 @@ export class Game {
     return true;
   }
 
-  /**
-   * Roll a lucky outcome. Luck forces a buff on the miner, Misfortune forces a
-   * debuff on the miner, otherwise the weighted table is used and debuffs
-   * mostly land on the rival.
-   */
+  // Roll lucky outcome, luck force buff and misfortune force debuff; else weighted table and debuff mostly hit rival
   #triggerLucky(player, col, row) {
     let effectId;
     let target = player;
 
     if (player.luckCharges > 0) {
       player.luckCharges -= 1;
-      // Luck itself is excluded, so a guaranteed buff cannot loop forever.
+      // Luck excluded, so guaranteed buff cannot loop forever
       effectId = pickFromPool(
         LUCKY_BUFF_POOL.filter((id) => id !== 'luck'),
         this.random(),
@@ -825,10 +803,7 @@ export class Game {
     });
   }
 
-  /**
-   * Apply one player status. Mundane blocks buffs and debuffs; Reject blocks
-   * debuffs. Tradeoffs are always self-imposed and bypass both.
-   */
+  // Apply one status, mundane block buff and debuff, reject block debuff; tradeoff self imposed and bypass both check
   #applyEffect(casterIndex, targetIndex, effectId, meta = {}) {
     const def = EFFECTS[effectId];
     const target = this.players[targetIndex];
@@ -857,7 +832,7 @@ export class Game {
         this.#startExam(target);
       } else if (effectId === 'hijack') {
         target.buffs.hijack = Math.max(target.buffs.hijack, def.duration);
-        // Lock the wheel on the way the miner is already facing.
+        // Lock wheel on way miner already face
         target.heldDir = target.facing;
       } else if (def.duration && Object.prototype.hasOwnProperty.call(target.buffs, effectId)) {
         target.buffs[effectId] = Math.max(target.buffs[effectId], def.duration);
@@ -880,7 +855,7 @@ export class Game {
     return { blocked };
   }
 
-  /** QTE thaw: every direction tap fills the thaw meter, which decays. */
+  // QTE thaw, tap fill thaw meter which decay
   tapThaw(index) {
     const player = this.players[index];
     if (!player || player.buffs.qte <= 0) {
@@ -910,7 +885,7 @@ export class Game {
     return { ok: true, passed };
   }
 
-  /** Developer menu: force a status on self or the rival. */
+  // Developer menu, force status on self or rival
   applyDevEffect(index, effectId, target = 'self') {
     if (this.phase !== 'playing') {
       return { ok: false, error: 'phase', message: 'The match is not running.' };
@@ -974,7 +949,7 @@ export class Game {
       const down = value - delta;
       if (options.size < 4 && down >= 0 && !options.has(down)) options.add(down);
     }
-    // Deterministic fill keeps every question at four choices.
+    // Deterministic fill keep every question at four choice
     let filler = 1;
     while (options.size < 4) {
       options.add(value + filler);
@@ -1016,7 +991,7 @@ export class Game {
     this.#finish(player.index, 'breach', gate);
   }
 
-  /** Lockdown slams the gates shut and shoves anyone standing in one outside. */
+  // Lockdown close gate and push anyone inside out
   #expelFromGates() {
     for (const player of this.players) {
       const col = clamp(Math.floor(player.x), 0, this.map.cols - 1);
@@ -1238,7 +1213,7 @@ export class Game {
       anchors.push({ col, row });
     }
 
-    // MegaBuild widens every chosen cell into a 3×1 strip.
+    // MegaBuild widen each chosen cell into 3 by 1 strip
     const targets = new Map();
     const addTarget = (col, row) => {
       if (!this.#isValidCell(col, row)) return;
@@ -1296,7 +1271,7 @@ export class Game {
     const cleared = [];
     for (let dc = -radius; dc <= radius; dc += 1) {
       for (let dr = -radius; dr <= radius; dr += 1) {
-        // GigaBlast is a circle; a normal Blast is a 3×3 square.
+        // GigaBlast is circle, normal blast is 3 by 3 square
         if (empowered && Math.hypot(dc, dr) > radius + 0.35) continue;
         const blastCol = col + dc;
         const blastRow = row + dr;
@@ -1361,10 +1336,7 @@ export class Game {
     return { target: { x: col + 0.5, y: row + 0.5 } };
   }
 
-  /**
-   * Empowered Cryo (Frostbite): instead of a delayed chill, the whole 5×5 area
-   * around the burst point freezes into obsidian-hard ice.
-   */
+  // Empowered cryo frostbite freeze 5 by 5 area into hard ice instead of delayed chill
   #castFrostbite(player, opponent, payload, skill) {
     const col = Number(payload?.target?.col);
     const row = Number(payload?.target?.row);
@@ -1445,8 +1417,7 @@ export class Game {
             round(remaining, 1),
           ]),
         ),
-        // Only active statuses are broadcast: an idle player costs one empty
-        // object instead of fifteen zeroed timers on every snapshot.
+        // Only active status broadcast to keep snapshot small
         buffs: Object.fromEntries(
           Object.entries(player.buffs)
             .filter(([, remaining]) => remaining > 0)
@@ -1458,8 +1429,7 @@ export class Game {
           player.buffs.qte > 0
             ? { progress: round(player.thawProgress, 3) }
             : null,
-        // Exam questions are sent once (examStart event / game:exam on join);
-        // snapshots only carry the countdown so the timer can tick locally.
+        // Exam questions sent once, snapshot carry countdown only
         exam: player.exam
           ? {
               id: player.exam.id,

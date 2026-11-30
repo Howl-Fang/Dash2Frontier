@@ -7,7 +7,7 @@ export class GameAudio {
     this.noiseBuffer = null;
     this.muted = false;
     this.lastStepAt = 0;
-    // HTMLAudioElement-backed sounds (the two shipped .wav files).
+    // Sounds backed by HTMLAudioElement, two shipped wav files
     this.musicEl = null;
     this.stingerEl = null;
     this.musicWanted = false;
@@ -18,11 +18,7 @@ export class GameAudio {
     }
   }
 
-  /**
-   * Register the <audio> elements for the music bed and the breach stinger.
-   * Synthesis covers short effects; these two files cover music and the
-   * end-of-match sting, which is what the brief asks for.
-   */
+  // Register audio elements for music and breach stinger. Short effects synthesised
   attachMedia({ music = null, stinger = null } = {}) {
     this.musicEl = music;
     this.stingerEl = stinger;
@@ -44,7 +40,7 @@ export class GameAudio {
     if (this.stingerEl) this.stingerEl.muted = this.muted;
   }
 
-  /** Ask the music bed to play. Safe to call before a user gesture. */
+  // Ask music bed to play. Safe before user gesture
   startMusic() {
     this.musicWanted = true;
     this.playMusicIfPossible();
@@ -57,7 +53,7 @@ export class GameAudio {
       const attempt = el.play();
       if (attempt?.catch) attempt.catch(() => {});
     } catch {
-      // Autoplay policy or a missing file: sound is optional.
+      // Autoplay policy or missing file: sound optional
     }
   }
 
@@ -66,11 +62,11 @@ export class GameAudio {
     try {
       this.musicEl?.pause();
     } catch {
-      // Nothing to stop.
+      // Nothing to stop
     }
   }
 
-  /** Play the gate-breach stinger from the start. */
+  // Play gate breach stinger from start
   playStinger() {
     const el = this.stingerEl;
     if (!el || this.muted) return;
@@ -79,7 +75,7 @@ export class GameAudio {
       const attempt = el.play();
       if (attempt?.catch) attempt.catch(() => {});
     } catch {
-      // Ignore playback failures.
+      // Ignore playback failures
     }
   }
 
@@ -95,10 +91,10 @@ export class GameAudio {
       }
       if (this.ctx.state === 'suspended') this.ctx.resume();
     } catch {
-      // Sound is optional; never let audio break the game.
+      // Sound optional; never let audio break game
       this.ctx = null;
     }
-    // A gesture may just have lifted the browser's autoplay block.
+    // Gesture may just have lifted browser autoplay block
     if (this.musicWanted) this.playMusicIfPossible();
   }
 
@@ -107,7 +103,7 @@ export class GameAudio {
     try {
       localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0');
     } catch {
-      // Ignore privacy-mode storage failures.
+      // Ignore privacy mode storage failures
     }
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.3, this.ctx.currentTime, 0.02);
