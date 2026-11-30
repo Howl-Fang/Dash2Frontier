@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0c0d12" />
+    <meta name="theme-color" content="#1c2232" />
     <meta
       name="description"
       content="Dash2Frontier is a two-player online mining race. Dig through one shared seam, sabotage your rival, and breach one of their two gates first."
@@ -26,17 +26,68 @@
     </div>
 
     <main id="screen-auth" class="screen screen-auth" aria-labelledby="home-title">
+      <div class="auth-decor" aria-hidden="true">
+        <svg class="auth-decor-defs" width="0" height="0">
+          <symbol id="decor-pickaxe-icon" viewBox="0 0 24 24">
+            <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 6c5-4 11-4 16 0" />
+              <path d="M4 6 5.6 10.2" />
+              <path d="M20 6 18.4 10.2" />
+              <path d="M12 8 18 20" />
+            </g>
+          </symbol>
+          <symbol id="decor-drill-icon" viewBox="0 0 24 24">
+            <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2 16 9H8l4-7Z" />
+              <path d="M8 9h8l-1.5 5h-5L8 9Z" />
+              <path d="M9.5 14h5l-1 4h-3l-1-4Z" />
+              <path d="M11 18h2v4h-2z" />
+              <path d="m9.8 10.4 1.6 2.2M14.2 10.4l-1.6 2.2" />
+            </g>
+          </symbol>
+          <symbol id="decor-lucky-icon" viewBox="0 0 24 24">
+            <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="3.5" width="17" height="17" rx="2.5" />
+              <path d="M9.3 9.4a2.7 2.7 0 1 1 3.7 2.5c-.7.3-1.1 1-1.1 1.8v.6" />
+              <circle cx="11.9" cy="17.2" r=".9" />
+            </g>
+          </symbol>
+        </svg>
+        <span class="auth-decor-item decor-pickaxe decor-a">
+          <svg viewBox="0 0 24 24"><use href="#decor-pickaxe-icon" /></svg>
+        </span>
+        <span class="auth-decor-item decor-drill decor-b">
+          <svg viewBox="0 0 24 24"><use href="#decor-drill-icon" /></svg>
+        </span>
+        <span class="auth-decor-item decor-lucky decor-c">
+          <svg viewBox="0 0 24 24"><use href="#decor-lucky-icon" /></svg>
+        </span>
+        <span class="auth-decor-item decor-pickaxe decor-d">
+          <svg viewBox="0 0 24 24"><use href="#decor-pickaxe-icon" /></svg>
+        </span>
+        <span class="auth-decor-item decor-drill decor-e">
+          <svg viewBox="0 0 24 24"><use href="#decor-drill-icon" /></svg>
+        </span>
+        <span class="auth-decor-item decor-lucky decor-f">
+          <svg viewBox="0 0 24 24"><use href="#decor-lucky-icon" /></svg>
+        </span>
+        <span class="auth-decor-item decor-pickaxe decor-g">
+          <svg viewBox="0 0 24 24"><use href="#decor-pickaxe-icon" /></svg>
+        </span>
+        <span class="auth-decor-item decor-drill decor-h">
+          <svg viewBox="0 0 24 24"><use href="#decor-drill-icon" /></svg>
+        </span>
+        <span class="auth-decor-item decor-lucky decor-i">
+          <svg viewBox="0 0 24 24"><use href="#decor-lucky-icon" /></svg>
+        </span>
+      </div>
+
       <div class="auth-shell">
         <header class="auth-brand">
-          <p class="eyebrow"><span class="eyebrow-line"></span>Two-player mining race</p>
           <h1 id="home-title" class="logo auth-logo" aria-label="Dash2Frontier">
             <span class="logo-word logo-dash">DASH</span><span class="logo-two">2</span
             ><span class="logo-word logo-frontier">FRONTIER</span>
           </h1>
-          <p class="tagline">
-            Two players, one seam of rock. Drill toward the rival&rsquo;s baseline, sabotage
-            their tunnel with skills, and step into a gate before they reach yours.
-          </p>
           <!-- <ul class="home-facts" aria-label="Match facts">
             <li><strong>2</strong><span>players, one room</span></li>
             <li><strong>4 min</strong><span>match limit</span></li>
@@ -45,156 +96,9 @@
         </header>
 
         <div class="home-grid">
-          <section class="panel home-briefing" aria-labelledby="briefing-title">
-            <div class="panel-header">
-              <h2 id="briefing-title">Description &amp; instructions</h2>
-              <!-- <span class="stamp">READ FIRST</span> -->
-            </div>
-
-            <p class="home-lead">
-              Dash2Frontier is a two-player race through one shared mine. You start on your own baseline and
-              have to reach the opposite side. You can apply skills on your rival consuming energy, and digging
-              lucky blocks to gain or apply buffs and debuffs on to any of two players.
-            </p>
-
-            <ol class="briefing">
-              <li>
-                <span class="step-no">01</span>
-                <div>
-                  <strong>Drilling is the movement.</strong>
-                  Hold <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys
-                  to move; the block directly in front is
-                  drilled automatically. Digging time varies on the block color, while the dark riveted blocks are bedrock: they never break.
-                </div>
-              </li>
-              <!-- <li>
-                <span class="step-no">02</span>
-                <div>
-                  <strong>Every broken block pays energy.</strong>
-                  You start at 50 energy, gain 2 per block, and regenerate 2.5 per second up
-                  to 100. Energy only buys skills, so there is no reason to sit on a full bar:
-                  a skill you never fire is a problem your rival never has to solve.
-                </div>
-              </li> -->
-              <li>
-                <span class="step-no">02</span>
-                <div>
-                  <strong>Four Skills</strong>
-                  Skills could be imposed by shortcuts, and possibly by mouse, in cost of energy.
-                  <kbd>Q</kbd> drops barricades near the rival, <kbd>E</kbd> blows a 3&times;3
-                  hole beside yourself, <kbd>R</kbd> overdrives your drill, and <kbd>F</kbd>
-                  plants a delayed frost burst near the rival. <kbd>Q</kbd>, <kbd>E</kbd> and
-                  <kbd>F</kbd> arm a target cursor: left-click confirms, right-click or
-                  <kbd>Esc</kbd> cancels, and you can keep moving and drilling while aiming.
-                </div>
-              </li>
-              <li>
-                <span class="step-no">03</span>
-                <div>
-                  <strong>Breach a gate to win.</strong>
-                  Only the top stretch and the bottom stretch
-                  of the rival&rsquo;s baseline count as gates. Walk into
-                  either gate and the match ends immediately. At four minutes the player closer
-                  to a gate wins; an exact tie is a draw.
-                  PS. You can use your rival&rsquo;s path to save time
-                </div>
-              </li>
-            </ol>
-
-            <div class="home-columns">
-              <div class="home-block">
-                <h3>Controls</h3>
-                <dl class="key-list">
-                  <div>
-                    <dt>Move &amp; drill</dt>
-                    <dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys</dd>
-                  </div>
-                  <div>
-                    <dt>Build</dt>
-                    <dd>
-                      <kbd>Q</kbd> / <kbd>1</kbd>, click near the rival &middot; 35 energy
-                      &middot; 10 s cooldown
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Blast</dt>
-                    <dd>
-                      <kbd>E</kbd> / <kbd>2</kbd>, click within 10 cells &middot; 50 energy
-                      &middot; 25 s
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Overdrive</dt>
-                    <dd><kbd>R</kbd> / <kbd>3</kbd>, instant &middot; 30 energy &middot; 18 s</dd>
-                  </div>
-                  <div>
-                    <dt>Cryo</dt>
-                    <dd>
-                      <kbd>F</kbd> / <kbd>4</kbd>, click near the rival &middot; 30 energy
-                      &middot; 18 s
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Confirm / cancel</dt>
-                    <dd>left click / right click or <kbd>Esc</kbd></dd>
-                  </div>
-                  <div>
-                    <dt>Mute</dt>
-                    <dd>speaker button in the corner of the mine</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div class="home-block">
-                <h3>Blocks</h3>
-                <dl class="key-list key-list-compact">
-                  <div><dt>Soil</dt><dd>1.0 s</dd></div>
-                  <div><dt>Sandstone</dt><dd>1.8 s</dd></div>
-                  <div><dt>Granite</dt><dd>2.8 s</dd></div>
-                  <div><dt>Obsidian</dt><dd>4.0 s</dd></div>
-                  <div><dt>Barricade</dt><dd>5.0 s</dd></div>
-                  <div><dt>Lucky block</dt><dd>0.3 s per cell, 1&ndash;3 cells</dd></div>
-                  <div><dt>Bedrock</dt><dd>never</dd></div>
-                </dl>
-
-                <h3 class="home-block-gap">Cheat mode</h3>
-                <p class="home-note">
-                  For demos: press <kbd>C</kbd> three times during a match. Drilling becomes
-                  instant, bedrock breaks, and the rival freezes for six seconds. Press
-                  <kbd>C</kbd> once to switch it off.
-                </p>
-              </div>
-            </div>
-
-            <div class="home-columns">
-              <div class="home-block">
-                <h3>Lucky blocks</h3>
-                <p class="home-note">
-                  Gold blocks with a question mark sit along the top and bottom of the map,
-                  mirrored in pairs so each player gets the same chances. They break quickly
-                  and roll one effect per cell: a buff for you (echo drilling, debuff immunity,
-                  guaranteed luck, one empowered skill), a debuff aimed at the rival (inverted
-                  keys, fog, drained energy, longer cooldowns, a freeze you break by mashing
-                  keys, misfortune), a tradeoff you accept, or a change to the surrounding
-                  rock. The server rolls every outcome, so the client cannot tilt it.
-                </p>
-              </div>
-              <div class="home-block">
-                <h3>Starting a match</h3>
-                <p class="home-note">
-                  Two browsers, one room. One player creates a room and reads out the
-                  five-digit code from the lobby; the other types that code in and joins. The
-                  countdown starts on its own once both seats are filled. A refresh keeps your
-                  seat, and the room closes when a player leaves.
-                </p>
-              </div>
-            </div>
-          </section>
-
           <section class="panel auth-panel" aria-labelledby="auth-heading">
             <div class="panel-header">
               <h2 id="auth-heading">Mine access</h2>
-              <span class="stamp">D2F / 04:00</span>
             </div>
 
             <form id="signin-form" class="auth-form" novalidate>
@@ -296,9 +200,132 @@
               </a>
             </div>
             <p id="auth-flash" class="form-message" role="status"></p>
-            <p class="auth-guest-note">
-              Signed-in players keep their record and across restarts.
+          </section>
+
+          <section class="panel home-briefing" aria-labelledby="briefing-title">
+            <div class="panel-header">
+              <h2 id="briefing-title">Description &amp; instructions</h2>
+              <!-- <span class="stamp">READ FIRST</span> -->
+            </div>
+
+            <p class="home-lead">
+              Dash2Frontier is a two-player race through one shared mine. You start on your own baseline and
+              have to reach the opposite side. You can apply skills on your rival consuming energy, and digging
+              lucky blocks to gain or apply buffs and debuffs on to any of two players.
             </p>
+
+            <ol class="briefing">
+              <li>
+                <span class="step-no">00</span>
+                <div>
+                  To win, you simply need to reach your opponent's gates, which are color
+                  in your opponent's color and black-and-white mosaics.
+                </div>
+              </li>
+              <li>
+                <span class="step-no">01</span>
+                <div>
+                  Hold WASD to move. The block blocking you would automaitcally gets drilled.
+                  Darker blocks takes more time to break!
+                </div>
+              </li>
+              <li>
+                <span class="step-no">02</span>
+                <div>
+                  You can release skills to hinder you enemy, or give yourself advantage!
+                  Skills are released by keyboard keys Q, E, R, F. Press Esc to cancel.
+                </div>
+              </li>
+            </ol>
+
+            <div class="home-columns">
+              <div class="home-block">
+                <h3>Controls</h3>
+                <dl class="key-list">
+                  <div>
+                    <dt>Move &amp; drill</dt>
+                    <dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys</dd>
+                  </div>
+                  <div>
+                    <dt>Build</dt>
+                    <dd>
+                      <kbd>Q</kbd> / <kbd>1</kbd>, click near the rival &middot; 35 energy
+                      &middot; 10 s cooldown
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Blast</dt>
+                    <dd>
+                      <kbd>E</kbd> / <kbd>2</kbd>, click within 10 cells &middot; 50 energy
+                      &middot; 25 s
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Overdrive</dt>
+                    <dd><kbd>R</kbd> / <kbd>3</kbd>, instant &middot; 30 energy &middot; 18 s</dd>
+                  </div>
+                  <div>
+                    <dt>Cryo</dt>
+                    <dd>
+                      <kbd>F</kbd> / <kbd>4</kbd>, click near the rival &middot; 30 energy
+                      &middot; 18 s
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Confirm / cancel</dt>
+                    <dd>left click / right click or <kbd>Esc</kbd></dd>
+                  </div>
+                  <div>
+                    <dt>Mute</dt>
+                    <dd>speaker button in the corner of the mine</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div class="home-block">
+                <h3>Blocks</h3>
+                <dl class="key-list key-list-compact">
+                  <div><dt>Soil</dt><dd>1.0 s</dd></div>
+                  <div><dt>Sandstone</dt><dd>1.8 s</dd></div>
+                  <div><dt>Granite</dt><dd>2.8 s</dd></div>
+                  <div><dt>Obsidian</dt><dd>4.0 s</dd></div>
+                  <div><dt>Barricade</dt><dd>5.0 s</dd></div>
+                  <div><dt>Lucky block</dt><dd>0.3 s per cell, 1&ndash;3 cells</dd></div>
+                  <div><dt>Bedrock</dt><dd>never</dd></div>
+                </dl>
+
+                <h3 class="home-block-gap">Cheat mode</h3>
+                <p class="home-note">
+                  For demos: press <kbd>C</kbd> three times during a match. Drilling becomes
+                  instant, bedrock breaks, and the rival freezes for six seconds. Press
+                  <kbd>C</kbd> once to switch it off.
+                </p>
+              </div>
+            </div>
+
+            <div class="home-columns">
+              <div class="home-block">
+                <h3>Lucky blocks</h3>
+                <p class="home-note">
+                  Gold blocks with a question mark sit along the top and bottom of the map,
+                  mirrored in pairs so each player gets the same chances. They break quickly
+                  and roll one effect per cell: a buff for you (echo drilling, debuff immunity,
+                  guaranteed luck, one empowered skill), a debuff aimed at the rival (inverted
+                  keys, fog, drained energy, longer cooldowns, a freeze you break by mashing
+                  keys, misfortune), a tradeoff you accept, or a change to the surrounding
+                  rock. The server rolls every outcome, so the client cannot tilt it.
+                </p>
+              </div>
+              <div class="home-block">
+                <h3>Starting a match</h3>
+                <p class="home-note">
+                  Two browsers, one room. One player creates a room and reads out the
+                  five-digit code from the lobby; the other types that code in and joins. The
+                  countdown starts on its own once both seats are filled. A refresh keeps your
+                  seat, and the room closes when a player leaves.
+                </p>
+              </div>
+            </div>
           </section>
         </div>
 
