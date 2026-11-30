@@ -1590,7 +1590,8 @@ export class GameRenderer {
     gradient.addColorStop(0, 'rgba(70, 74, 84, 0)');
     gradient.addColorStop(0.5, `rgba(64, 68, 78, ${0.55 * blend})`);
     gradient.addColorStop(0.78, `rgba(52, 56, 66, ${0.85 * blend})`);
-    gradient.addColorStop(1, `rgba(38, 41, 49, ${0.96 * blend})`);
+    gradient.addColorStop(0.88, `rgba(38, 41, 49, ${0.90 * blend})`);
+    gradient.addColorStop(1, `rgba(38, 41, 49, ${0.98 * blend})`);
     ctx.save();
     ctx.fillStyle = gradient;
     ctx.fillRect(this.offsetX, this.offsetY, this.mapW, this.mapH);
