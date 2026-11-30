@@ -8,3 +8,6 @@ data/users.json.corrupt-*
 data/sessions.json
 data/sessions.json.corrupt-*
 data/session-secret.txt
+
+# references
+*reference
