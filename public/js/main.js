@@ -288,7 +288,7 @@ function updateConnectionStatus() {
   connectionStatus.classList.toggle('is-offline', !state.connected);
   muteBtn.classList.toggle('is-muted', audio.muted);
   muteBtn.setAttribute('aria-label', audio.muted ? 'Unmute sound' : 'Mute sound');
-  updateTransportBadge();
+  // updateTransportBadge();
   if (state.connected) {
     if (state.resuming) {
       netBannerText.textContent = 'Restoring your match…';
@@ -1213,7 +1213,7 @@ function setupSocket() {
     updateConnectionStatus();
     socket.io.engine.on('upgrade', (transport) => {
       console.info('[d2f] socket transport upgraded to', transport.name);
-      updateTransportBadge();
+      // updateTransportBadge();
     });
     if (state.authReady && (state.needsResume || (state.session && !state.code))) {
       attemptResume();
