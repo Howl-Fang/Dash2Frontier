@@ -1,6 +1,3 @@
-// Shared between the Node server and the browser. Keep this file free of
-// Node- or DOM-only APIs.
-
 export const BLOCK = Object.freeze({
   EMPTY: -1,
   SOIL: 0,
@@ -13,7 +10,6 @@ export const BLOCK = Object.freeze({
   ICE: 7,
 });
 
-// Indexed by block id. `hardness` is used by the renderer for texture detail.
 export const BLOCK_TYPES = Object.freeze([
   {
     id: BLOCK.SOIL,
@@ -72,7 +68,6 @@ export const BLOCK_TYPES = Object.freeze([
   {
     id: BLOCK.LUCKY,
     name: 'Lucky Block',
-    // Clusters scale this by their cell count: 1 cell 0.3 s, 3 cells 0.9 s.
     mineTime: 0.3,
     color: '#f2c230',
     edge: '#8a5a08',
@@ -80,7 +75,6 @@ export const BLOCK_TYPES = Object.freeze([
     hardness: 0,
   },
   {
-    // Frostbite ice: as tough as obsidian, made by the empowered Cryo.
     id: BLOCK.ICE,
     name: 'Hard Ice',
     mineTime: 4.0,
@@ -95,8 +89,6 @@ export const SOLID_BLOCKS = new Set(
   BLOCK_TYPES.filter((block) => block.id !== BLOCK.EMPTY).map((block) => block.id),
 );
 
-// Skills are defined once for the server and the client. Targeted skills are
-// aimed with the mouse; `target` says what the aiming circle is centred on.
 export const SKILLS = Object.freeze({
   build: {
     id: 'build',
@@ -159,9 +151,6 @@ export const SKILLS = Object.freeze({
 
 export const SKILL_ORDER = Object.freeze(['build', 'blast', 'overdrive', 'cryo']);
 
-// Lucky blocks roll one of these effects. `kind` decides who usually receives
-// it; terrain effects rewrite the map around the block instead of a player.
-// Icons live in public/js/icons.js so this file stays DOM-free.
 export const EFFECTS = Object.freeze({
   echo: {
     id: 'echo',
@@ -225,8 +214,6 @@ export const EFFECTS = Object.freeze({
     name: 'Freeze',
     kind: 'debuff',
     duration: 6,
-    // QTE meter: each tap adds progress, progress decays constantly so the
-    // player has to mash instead of tapping eight times slowly.
     startProgress: 0.12,
     tapGain: 0.16,
     decayPerSecond: 0.3,
@@ -301,9 +288,6 @@ export const EFFECTS = Object.freeze({
   },
 });
 
-// Player-visible status catalogue. `buffKey` maps a status to the timer stored
-// on the player; skill buffs (Overdrive/Cryo) and cheat freeze live here too so
-// the HUD can render every active effect with one icon set.
 export const STATUS_DEFS = Object.freeze({
   overdrive: {
     id: 'overdrive',
@@ -391,8 +375,6 @@ export const STATUS_DEFS = Object.freeze({
   mundane: { id: 'mundane', name: 'Mundane', short: 'NULL', kind: 'tradeoff' },
 });
 
-// Weighted roll table. Weights are tuned so buffs, debuffs, tradeoffs and
-// terrain each show up regularly.
 export const LUCKY_ROLL_TABLE = Object.freeze([
   { effect: 'echo', weight: 16 },
   { effect: 'reject', weight: 7 },
@@ -426,7 +408,6 @@ export const LUCKY_DEBUFF_POOL = Object.freeze([
 
 const LUCKY_ROLL_TOTAL = LUCKY_ROLL_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
 
-/** Map a 0–1 roll to one entry of the weighted table. */
 export function luckyEffectForRoll(roll) {
   const value = Number.isFinite(roll) ? Math.min(0.999999, Math.max(0, roll)) : 0;
   const cursor = value * LUCKY_ROLL_TOTAL;
@@ -438,7 +419,6 @@ export function luckyEffectForRoll(roll) {
   return LUCKY_ROLL_TABLE[LUCKY_ROLL_TABLE.length - 1].effect;
 }
 
-/** Pick one entry of a pool from a 0–1 roll. */
 export function pickFromPool(pool, roll) {
   if (!pool || pool.length === 0) return null;
   const value = Number.isFinite(roll) ? Math.min(0.999999, Math.max(0, roll)) : 0;
@@ -449,23 +429,16 @@ export const CONFIG = Object.freeze({
   port: 8000,
   cols: 72,
   rows: 28,
-  // Each player's spawn row differs: (0, 13) and (71, 14) are a 180° mirror.
   playerRows: [13, 14],
   startCols: [0, 71],
   goalCols: [71, 0],
-  // Only the upper and lower stretches of each baseline are gates. The middle
-  // stretch (where both players spawn) is deliberately not a destination.
   goalBands: Object.freeze([Object.freeze([0, 6]), Object.freeze([21, 27])]),
   goalDepth: 2,
   startPocket: Object.freeze({ cols: [0, 1], rows: [12, 15] }),
   matchSeconds: 240,
   countdownSeconds: 3,
   tickMs: 33,
-  // State broadcasts are throttled below the simulation rate and smoothed by
-  // client-side prediction, which keeps slow links comfortable.
   snapshotHz: 20,
-  // Continuous movement. Positions are measured in grid units and refer to the
-  // centre of the miner's collision box.
   moveSpeed: 4.4,
   playerHalfSize: 0.32,
   laneAssistSpeed: 8,
@@ -481,11 +454,9 @@ export const CONFIG = Object.freeze({
     perBlock: 2,
     perBlastBlock: 1,
   }),
-  // Hidden cheat mode (triple-tap C). Freezing is a hard immobilise, not Cryo.
   cheat: Object.freeze({
     freezeSeconds: 6,
   }),
-  // Lucky-block debuffs mostly hit the rival; this is the chance to hit self.
   luckySelfDebuffChance: 0.2,
   exam: Object.freeze({
     seconds: 10,
@@ -503,8 +474,6 @@ export const CONFIG = Object.freeze({
     clusterCount: 9,
     clusterMin: 3,
     clusterMax: 8,
-    // Lucky blocks are seeded in the top and bottom stretches of the map, in
-    // clusters of 1–3 cells.
     luckyCount: 28,
     luckyBands: Object.freeze([
       Object.freeze([1, 6]),
@@ -513,8 +482,6 @@ export const CONFIG = Object.freeze({
     minPathSeconds: 140,
     maxPathSeconds: 210,
     minDetourExtraCells: 3,
-    // The centre pattern can open shortcuts or plug routes, so generation
-    // retries until a validated route exists before using the fallback.
     maxAttempts: 200,
   }),
 });
@@ -549,7 +516,6 @@ export function isGoalRow(row, config = CONFIG) {
   return config.goalBands.some(([low, high]) => row >= low && row <= high);
 }
 
-/** True for the outermost baseline cells that actually score a breach. */
 export function isGoalTriggerCell(col, row, config = CONFIG) {
   return (col === 0 || col === config.cols - 1) && isGoalRow(row, config);
 }
@@ -565,10 +531,6 @@ export function isStartPocketCell(col, row, config = CONFIG) {
   );
 }
 
-/**
- * Shortest planar distance from a point to the opponent's two gate zones.
- * Used for the HUD progress bar and for resolving a timeout.
- */
 export function distanceToGoalZone(config, playerIndex, x, y) {
   const goalCol = config.goalCols[playerIndex];
   let best = Infinity;

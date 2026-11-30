@@ -161,7 +161,6 @@ test('mulberry32 is deterministic and in range', () => {
   }
 });
 
-/** Group lucky cells into 4-connected clusters, with their grid coordinates. */
 function luckyClusters(map) {
   const seen = new Set();
   const clusters = [];
@@ -208,8 +207,6 @@ test('lucky blocks spawn only in the top and bottom stretches and stay symmetric
       }
     }
     assert.ok(lucky.length > 0, `seed ${seed} should seed lucky blocks`);
-    // Clusters of 1–3 cells are mirrored, and the centre pattern may delete a
-    // few, so assert a healthy population rather than an exact cell count.
     assert.ok(
       lucky.length >= CONFIG.map.luckyCount,
       `seed ${seed} should keep a dense lucky population, got ${lucky.length}`,
@@ -241,9 +238,6 @@ test('lucky blocks form multi-cell clusters and a centre pattern is applied', ()
 });
 
 test('lucky clusters never merge into longer runs', () => {
-  // The game treats one 4-connected run as a single cluster and fires one
-  // effect per cell, so a merged pair of 3-cell clusters would pay out six
-  // effects (and 1.8 s of digging) as if it were one lucky block.
   let biggest = 0;
   let clusters = 0;
   for (let index = 0; index < 25; index += 1) {
@@ -255,7 +249,6 @@ test('lucky clusters never merge into longer runs', () => {
         cluster.length <= 3,
         `cluster of ${cluster.length} cells found on seed ${100 + index * 7919}`,
       );
-      // A generated cluster is a straight horizontal or vertical run.
       const rows = new Set(cluster.map((cell) => cell.row));
       const cols = new Set(cluster.map((cell) => cell.col));
       assert.ok(

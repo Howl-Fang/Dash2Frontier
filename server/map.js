@@ -6,7 +6,7 @@ export function randomSeed() {
   return Math.floor(Math.random() * 0xffffffff) >>> 0;
 }
 
-// Small deterministic PRNG so a map can be reproduced from its seed.
+// Small deterministic PRNG so map reproduce from its seed
 export function mulberry32(seed) {
   let state = seed >>> 0;
   return function random() {
@@ -55,11 +55,7 @@ function addVeins(cells, cols, rows, random, mapConfig) {
   }
 }
 
-/**
- * Irregular bedrock knots so routes cannot be memorised as clean corridors.
- * Long fault lines and shelves were removed: they chopped the seam into
- * hard-to-reach pockets and buried lucky blocks behind unbreakable walls.
- */
+// Irregular bedrock knot so route cannot be memorised
 function addClusters(cells, cols, rows, random, mapConfig) {
   const half = Math.floor(cols / 2);
   for (let cluster = 0; cluster < mapConfig.clusterCount; cluster += 1) {
@@ -113,10 +109,7 @@ function carveGoalAlcoves(cells, config) {
   }
 }
 
-/**
- * The middle of each baseline is sealed with bedrock. The only open edge cells
- * are the two scoring gates (and the spawn pockets, which do not score).
- */
+// Middle of each baseline sealed with bedrock
 function sealNonGoalBaselines(cells, config) {
   const { cols, rows, goalBands } = config;
   const [pocketLow, pocketHigh] = config.startPocket.rows;
@@ -129,20 +122,14 @@ function sealNonGoalBaselines(cells, config) {
   }
 }
 
-/**
- * Scatter lucky blocks through the top and bottom stretches of the map. Blocks
- * come in contiguous clusters of 1–3 cells: bigger clusters take longer to dig
- * but fire several outcomes at once. They only replace diggable rock, never
- * bedrock or an already-open cell, and every placement is mirrored 180° so both
- * miners get the same gambles.
- */
+// Place lucky block in top and bottom stretch, cluster of 1 to 3; only diggable rock replaced and every placement mirrored
 function addLuckyBlocks(cells, cols, rows, random, mapConfig) {
   const bands = mapConfig.luckyBands || CONFIG.map.luckyBands;
   const count = mapConfig.luckyCount ?? 0;
   if (count <= 0 || !Array.isArray(bands) || bands.length === 0) return;
 
   const half = Math.floor(cols / 2);
-  // Stay away from the gate alcoves on the outer two columns.
+  // Stay away from gate alcove on outer two column
   const minCol = Math.min(2, half - 1);
   const maxCol = Math.max(minCol, half - 2);
   const placed = new Set();
@@ -156,11 +143,7 @@ function addLuckyBlocks(cells, cols, rows, random, mapConfig) {
     return 3;
   };
 
-  // Two separate clusters must never touch, because the game treats every
-  // 4-connected run of lucky cells as ONE cluster: touching clusters would
-  // merge into a 4–11 cell monster that fires a dozen effects for the price of
-  // one dig. `cells` already contains every committed cluster (and its mirror),
-  // so a plain neighbour check is enough.
+  // Touching cluster would merge into one run, so keep them apart; cells hold every committed cluster and its mirror
   const touchesPlacedLucky = (col, row) => {
     for (const [dc, dr] of [
       [1, 0],
@@ -204,7 +187,7 @@ function addLuckyBlocks(cells, cols, rows, random, mapConfig) {
         valid = false;
         break;
       }
-      // Also refuse a cell that would glue this cluster to an existing one.
+      // Refuse cell adjacent to another cluster
       if (touchesPlacedLucky(col, row)) {
         valid = false;
         break;
@@ -221,12 +204,7 @@ function addLuckyBlocks(cells, cols, rows, random, mapConfig) {
   }
 }
 
-/**
- * A centrepiece pattern stitched into the final map. It runs after everything
- * else and rewrites every non-bedrock cell it covers, so a pattern can delete
- * lucky blocks or open shortcuts; the generator re-validates the route after
- * applying it. Exactly one pattern is chosen per map.
- */
+// Centre pattern written into final map, one per map; it can change lucky block, so validate route afterwards
 function applyCenterPattern(cells, cols, rows, random) {
   const cx = (cols - 1) / 2;
   const cy = (rows - 1) / 2;
@@ -234,7 +212,7 @@ function applyCenterPattern(cells, cols, rows, random) {
   const pattern = roll < 0.34 ? 'taiji' : roll < 0.67 ? 'rings' : 'space';
 
   if (pattern === 'space') {
-    // A six-column vertical void through the middle of the seam.
+    // Vertical void six column wide through middle of seam
     const low = Math.floor(cx) - 2;
     for (let col = low; col < low + 6; col += 1) {
       for (let row = 0; row < rows; row += 1) {
@@ -255,8 +233,7 @@ function applyCenterPattern(cells, cols, rows, random) {
       if (pattern === 'taiji') {
         const radius = 4.9;
         if (Math.hypot(dx, dy) > radius) continue;
-        // Two eyes sit on the vertical axis, so the poles read top-to-bottom
-        // and the whole figure is 180° rotationally symmetric.
+        // Eyes sit on vertical axis to keep figure symmetric
         const inTopEye = Math.hypot(dx, dy + radius / 2) <= radius / 2;
         const inBottomEye = Math.hypot(dx, dy - radius / 2) <= radius / 2;
         let granite;
@@ -265,7 +242,7 @@ function applyCenterPattern(cells, cols, rows, random) {
         else granite = dx >= 0;
         cells[index] = granite ? BLOCK.GRANITE : BLOCK.SOIL;
       } else {
-        // Eight concentric rings alternating soil and obsidian.
+        // Eight concentric ring alternating soil and obsidian
         const distance = Math.hypot(dx, dy);
         const ring = Math.round(distance);
         if (ring < 1 || ring > 8) continue;
@@ -288,11 +265,7 @@ function resolvedConfig(config) {
   return { ...CONFIG, ...(config || {}), map: resolvedMapConfig(config) };
 }
 
-/**
- * Dijkstra analysis from one spawn. It records the cheapest route to *both*
- * gate bands on the enemy baseline, plus how much the route detours from the
- * Manhattan minimum.
- */
+// Dijkstra route analysis from one spawn to both enemy gate band; also report how much route detour from Manhattan minimum
 export function analyzeMap(
   map,
   {
@@ -434,7 +407,7 @@ export function analyzeMap(
   );
 
   return {
-    // Both gate bands must be reachable for a map to be considered fair.
+    // Both gate band must be reachable for map to count as fair
     reachable: gates.length > 0 && gates.every((gate) => gate.reachable),
     gates,
     pathSeconds: best.pathSeconds,
@@ -494,11 +467,7 @@ function routeScore(analysis, mapConfig) {
   return bandPenalty + detourPenalty;
 }
 
-/**
- * Guaranteed-solvable fallback. The cross tunnels are carved with 180°
- * symmetry, so both spawns can always reach both gates even if every random
- * seed up to `maxAttempts` failed the normal validator.
- */
+// Fallback map with cross tunnel, guaranteed to connect both spawn to both gate when every random seed fail validation
 function buildFallbackMap(config) {
   const mapConfig = { ...config.map, clusterCount: 0, veinCount: 0 };
   const map = buildRawMap(config.cols, config.rows, mulberry32(0x5eed), {
@@ -521,11 +490,7 @@ function buildFallbackMap(config) {
   return map;
 }
 
-/**
- * Generate a fair, connected map. The left half is generated and rotated 180°
- * onto the right half, then both upper and lower gates are validated from both
- * spawns. Regeneration continues until the route time and detour are playable.
- */
+// Generate symmetric connected map with playable route, retry until route time and detour pass validation
 export function generateMap({ seed = randomSeed(), config = CONFIG } = {}) {
   const resolved = resolvedConfig(config);
   const mapConfig = resolved.map;
@@ -536,8 +501,7 @@ export function generateMap({ seed = randomSeed(), config = CONFIG } = {}) {
 
   for (let attempt = 1; attempt <= mapConfig.maxAttempts; attempt += 1) {
     const map = buildRawMap(resolved.cols, resolved.rows, random, resolved);
-    // The centrepiece pattern is applied before validation, so a shortcut or a
-    // granite plug can never slip through unchecked.
+    // Pattern applied before validation, so shortcut get checked
     const p1 = analysisFor(map, resolved, 0);
     const p2 = analysisFor(map, resolved, 1);
     const playable =
@@ -565,9 +529,7 @@ export function generateMap({ seed = randomSeed(), config = CONFIG } = {}) {
     }
   }
 
-  // No random attempt satisfied the route band. Fall back to the carved cross
-  // tunnels, which are guaranteed to connect both spawns to both gates; a
-  // pattern is still applied but its shortcuts cannot break connectivity.
+  // No random attempt pass. Fall back to cross tunnel which always connect both spawn to both gate
   const map = buildFallbackMap(resolved);
   const p1 = analysisFor(map, resolved, 0);
   const p2 = analysisFor(map, resolved, 1);
@@ -586,11 +548,7 @@ export function generateMap({ seed = randomSeed(), config = CONFIG } = {}) {
   };
 }
 
-/**
- * Strict 180° symmetry, with one documented exception: the Taiji centrepiece
- * swaps soil and granite under rotation (its poles are top/bottom). Callers pass
- * `allowTaijiSwap` for maps whose `pattern` is `taiji`.
- */
+// Check 180 degree symmetry. Taiji pattern swap two block type, so allowTaijiSwap needed for it
 export function isSymmetric(map, { allowTaijiSwap = false } = {}) {
   const { cols, rows, cells } = map;
   const swap = new Set([

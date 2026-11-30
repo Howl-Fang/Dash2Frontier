@@ -179,7 +179,7 @@ const state = {
 
 renderer.setYou(0);
 
-/* ── Small UI helpers ───────────────────────────────────────────────── */
+// UI helper functions
 
 function formatTime(ms) {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -220,7 +220,7 @@ function saveSession() {
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
   } catch {
-    // Session storage can be unavailable in privacy modes.
+    // Session storage sometimes blocked in privacy modes
   }
 }
 
@@ -229,7 +229,7 @@ function clearSession() {
   try {
     sessionStorage.removeItem(SESSION_KEY);
   } catch {
-    // Ignore storage errors.
+    // Ignore storage errors
   }
 }
 
@@ -240,7 +240,7 @@ function updateSessionIdentity() {
     try {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
     } catch {
-      // Ignore.
+      // Ignore it
     }
   }
 }
@@ -262,12 +262,7 @@ function showScreen(name) {
   }
 }
 
-/**
- * Show which transport Socket.IO ended up using, so it is obvious in the lobby
- * (and in any screen recording) that moves travel over a WebSocket rather than
- * long-polling. The client asks for a WebSocket first, so this normally reads
- * "WebSocket" within the first tick.
- */
+// Show transport Socket.IO picked, normally WebSocket
 function updateTransportBadge() {
   if (transportBadges.length === 0) return;
   const name = state.connected ? socket?.io?.engine?.transport?.name : null;
@@ -309,7 +304,7 @@ function updateConnectionStatus() {
 
 function flashScreen() {
   flashEl.classList.remove('is-active');
-  // Force the animation to restart.
+  // Force animation restart
   void flashEl.offsetWidth;
   flashEl.classList.add('is-active');
 }
@@ -327,7 +322,7 @@ function addToast(text, tone = 'gold', timeout = 3800) {
   }, timeout);
 }
 
-/** Map-wide notices live in the blank strip above the seam. */
+// Notices show in strip above seam
 function addFieldLog(text, tone = 'info') {
   if (!fieldLogEl || !text) return;
   const node = document.createElement('div');
@@ -341,16 +336,13 @@ function addFieldLog(text, tone = 'info') {
   }, 3600);
 }
 
-/** Miner-specific events float above that miner's head. */
+// Events float above miner head
 function notifyPlayer(index, text, tone = 'info') {
   if (!Number.isInteger(index) || !text) return;
   renderer.addPlayerText(index, text, tone);
 }
 
-/**
- * Lucky-block reveals get their own centre-top card: the icon, the effect name
- * and where it landed, so the digger never has to guess what they rolled.
- */
+// Lucky block reveal card, top centre
 function addLuckyNote(event) {
   if (!fieldLogEl || !event) return;
   const def = EFFECTS[event.effect] || {};
@@ -388,7 +380,7 @@ function addLuckyNote(event) {
   }, 2600);
 }
 
-/* ── Hidden cheat mode (triple-tap C) ───────────────────────────────── */
+// Hidden cheat mode, triple press C
 
 const CHEAT_TRIPLE_WINDOW_MS = 700;
 
@@ -399,7 +391,7 @@ function updateCheatBadge() {
 
 function handleCheatKey() {
   if (state.screen !== 'game' || state.phase !== 'playing' || state.result) return;
-  // While the mode is on, a single C press turns it straight back off.
+  // One C press turns mode off while active
   if (state.cheat) {
     state.cheatPresses = [];
     requestCheat(false);
@@ -422,7 +414,7 @@ async function requestCheat(enabled) {
   }
 }
 
-/* ── Developer menu (triple-tap ]) ──────────────────────────────────── */
+// Developer menu, triple press ]
 
 const DEV_TRIPLE_WINDOW_MS = 700;
 const DEV_GROUPS = [
@@ -497,7 +489,7 @@ async function triggerDevEffect(effectId) {
   }
 }
 
-/* ── Skills ─────────────────────────────────────────────────────────── */
+// Skill cards and casting
 
 function buildSkillCards() {
   skillsEl.replaceChildren();
@@ -613,7 +605,7 @@ function cancelTargeting() {
   }
 }
 
-/* ── Mouse targeting ────────────────────────────────────────────────── */
+// Mouse target picking
 
 const playerOverlapsCell = (player, col, row) => {
   if (!player) return false;
@@ -651,7 +643,7 @@ function isBuildCellValid(col, row) {
   if (!players) return false;
   if (isGoalTriggerTarget(col, row)) return false;
   const block = mapCellAt(col, row);
-  // Build overwrites diggable rock; only bedrock refuses the barricade.
+  // Build overwrites diggable rock, only bedrock refuses barricade
   if (block === null || block === BLOCK.BEDROCK) return false;
   const me = players[state.you];
   const opponent = players[1 - state.you];
@@ -791,7 +783,7 @@ function onCanvasPointerDown(event) {
     try {
       canvas.setPointerCapture(event.pointerId);
     } catch {
-      // Pointer capture is a convenience; dragging still works without it.
+      // Pointer capture optional, drag still works without it
     }
   }
   updateTargetingOverlay(cell);
@@ -864,7 +856,7 @@ function onCanvasPointerLeave() {
   }
 }
 
-/* ── Screen switching / session lifecycle ───────────────────────────── */
+// Screen switch and session lifecycle
 
 function setRoomBusy(busy) {
   state.roomBusy = busy;
@@ -895,8 +887,7 @@ function enterRoom(result) {
   renderLobby();
   showScreen('lobby');
   updateConnectionStatus();
-  // The click that created or joined the room doubles as the gesture the
-  // browser needs before it allows the music bed to play.
+  // Click doubles as gesture music bed needs
   audio.startMusic();
 }
 
@@ -1006,18 +997,15 @@ function resetToMenu(message = '', tone = 'info') {
   refreshAccount();
 }
 
-/* ── Account gate ───────────────────────────────────────────────────── */
+// Auth account gate
 
 function setMenuIdentity(mode) {
   $('account-signed-in')?.classList.toggle('hidden', mode !== 'user');
   $('account-guest')?.classList.toggle('hidden', mode !== 'guest');
 }
 
-/**
- * Re-open Socket.IO so the next handshake carries the current session cookie.
- * The server captures the account during the handshake, so an in-place socket
- * would keep the old identity forever.
- */
+// Reopen Socket.IO so next handshake sends new session cookie
+// Account gets captured at handshake time
 function reconnectSocket() {
   if (!socket) return;
   state.connected = false;
@@ -1064,7 +1052,7 @@ function onAuthSignedOut(meta = {}) {
   if (meta.initial) {
     showScreen('auth');
   } else {
-    // Explicit sign-out: drop the room resume token and any match state.
+    // Explicit sign out drops room resume token and match state
     resetGameView();
     clearSession();
     state.code = null;
@@ -1100,11 +1088,10 @@ async function leaveCurrentRoom() {
   if (state.code) resetToMenu('You left the room.', 'info');
 }
 
-/* ── Lobby actions ──────────────────────────────────────────────────── */
+// Lobby buttons
 
 function requestedName() {
-  // Signed-in players always play under their account name; guests are
-  // deliberately anonymous and never appear on the ranking.
+  // Signed in players use account name, guests stay anonymous
   return getAuthUser()?.name || 'Guest';
 }
 
@@ -1185,7 +1172,7 @@ async function attemptResume() {
   updateSkillCards(state.snapshot);
 }
 
-/* ── Networking ─────────────────────────────────────────────────────── */
+// Network layer
 
 function emitAck(event, payload, timeout = 5000) {
   return new Promise((resolve) => {
@@ -1212,8 +1199,8 @@ function setupSocket() {
     return;
   }
   socket = window.io({
-    // Ask for a WebSocket first; HTTP polling remains the fallback for
-    // restrictive networks, but the upgrade no longer has to happen first.
+    // Ask for WebSocket first, HTTP polling stays fallback for
+    // weird networks, upgrade no longer has to happen first
     transports: ['websocket', 'polling'],
     reconnection: true,
     reconnectionDelay: 600,
@@ -1366,8 +1353,8 @@ function onSnapshot(snapshot) {
   updateCheatBadge();
   const hijacked = (snapshot.players?.[state.you]?.buffs?.hijack ?? 0) > 0;
   if (state.hijackActive && !hijacked) {
-    // The server ignored our inputs while Hijack was active; resend what we
-    // are actually holding so movement does not stick to the locked direction.
+    // Server ignored inputs during Hijack, resend what we
+    // are actually holding so move does not stick to locked direction
     state.sentDir = null;
     syncDirection(true);
   }
@@ -1384,7 +1371,7 @@ function onSnapshot(snapshot) {
   updateCountdown(snapshot);
   updateOfflineBanner();
   if (snapshot.phase === 'playing' && state.pressedKeys.length > 0) {
-    // Keys held through the countdown should start moving immediately.
+    // Keys held through countdown start moving right away
     syncDirection();
   }
 }
@@ -1425,7 +1412,7 @@ function onFx(payload) {
         break;
       case 'effect': {
         const target = Number.isInteger(event.target) ? event.target : event.player;
-        // Lucky-block rolls carry the dug cell; dev-menu effects do not.
+        // Lucky block rolls carry dug cell, dev menu effects do not
         if (event.col !== null && event.col !== undefined && event.player === state.you) {
           addLuckyNote(event);
         }
@@ -1550,7 +1537,7 @@ function onGameOver(result) {
   showResult(result);
 }
 
-/* ── HUD ────────────────────────────────────────────────────────────── */
+// HUD updates
 
 function applyPlayerNames() {
   for (let index = 0; index < 2; index += 1) {
@@ -1652,9 +1639,8 @@ function createStatusChip(entry) {
   return { chip, value };
 }
 
-// Chips are rebuilt only when the *set* of statuses changes; while a status
-// is merely ticking down we update one text node. This keeps 20 Hz snapshots
-// from churning the HUD DOM (and re-parsing SVG) every frame.
+// Rebuild chips only when status set changes
+// Ticking values just update one text node
 const chipCaches = [0, 1].map(() => ({ signature: '', entries: new Map() }));
 
 function updateStatusChips(index, player) {
@@ -1702,7 +1688,7 @@ function setupStatusTooltip() {
     activeChip = chip;
     statusTipEl.textContent = chip.dataset.tip || '';
     statusTipEl.classList.remove('hidden');
-    // Measure once per chip so following the cursor never forces layout.
+    // Measure once per chip so cursor follow never forces layout
     const rect = statusTipEl.getBoundingClientRect();
     tipW = rect.width;
     tipH = rect.height;
@@ -1788,7 +1774,7 @@ function updateExamUi(snapshot) {
     return;
   }
   if (exam.id === state.submittedExamId) {
-    // Waiting for the server to clear the exam; do not flash it back open.
+    // Wait for server to clear exam, do not flash it back open
     if (examOverlay) examOverlay.classList.add('hidden');
     return;
   }
@@ -1798,7 +1784,7 @@ function updateExamUi(snapshot) {
   examTimerEl.textContent = `${(exam.remainingMs / 1000).toFixed(1)}s`;
 }
 
-/** Exam questions arrive once (examStart fx / game:exam on join), not per tick. */
+// Exam questions arrive once, not every tick
 function onGameExam(payload) {
   if (!payload?.id || !Array.isArray(payload.questions)) return;
   state.examData = { id: payload.id, questions: payload.questions };
@@ -1946,7 +1932,7 @@ function updateOfflineBanner() {
   offlineBanner.classList.toggle('hidden', !opponentOffline);
 }
 
-/* ── Result / rematch ───────────────────────────────────────────────── */
+// Result and rematch flow
 
 function showResult(result) {
   if (state.result) return;
@@ -2021,8 +2007,7 @@ function showResult(result) {
   resultOverlay.classList.remove('hidden');
   updateRematchUi();
   renderRanking(resultRankingEl, { highlight: getAuthUser()?.username, limit: 10 });
-  // The breach stinger is one of the two shipped .wav files; the other endings
-  // use the synthesised cue so the two never fight for the same moment.
+  // Breach uses shipped stinger, other endings use synth cue
   audio.stopMusic();
   if (!isDraw && isWin && result.reason === 'breach') audio.playStinger();
   else audio[(isDraw ? 'draw' : isWin ? 'win' : 'lose')]();
@@ -2077,7 +2062,7 @@ async function requestRematch() {
   }
 }
 
-/* ── Input ──────────────────────────────────────────────────────────── */
+// Input handling
 
 function currentDirection() {
   for (let i = state.pressedKeys.length - 1; i >= 0; i -= 1) {
@@ -2173,7 +2158,7 @@ function onKeyDown(event) {
       state.phase === 'playing' &&
       (state.snapshot?.players?.[state.you]?.buffs?.qte ?? 0) > 0
     ) {
-      // QTE thaw: every fresh direction tap chips away at the freeze.
+      // QTE thaw, every fresh direction tap chips at freeze
       if (socket?.connected) socket.emit('game:thaw', {});
     }
     if (state.phase === 'countdown') {
@@ -2214,7 +2199,7 @@ function onVisibilityChange() {
   if (document.hidden) flushInput();
 }
 
-/* ── Menu / misc UI wiring ─────────────────────────────────────────── */
+// Menu and misc UI hookup
 
 function setupMuteButton() {
   muteBtn.classList.toggle('is-muted', audio.muted);
@@ -2361,8 +2346,8 @@ function initUi() {
 initUi();
 setupSocket();
 
-// The gate resolves the cookie session before showing the menu. Guests can
-// skip it, but only signed-in players write to the ranking.
+// Gate resolves cookie session before showing menu, guests can
+// skip it, only signed in players write to ranking
 initAuth({
   onUser: onAuthUser,
   onGuest: onAuthGuest,
@@ -2372,8 +2357,7 @@ initAuth({
   showAuthScreen({ message: 'The mine is offline. Check the server and try again.' });
 });
 
-// Read-only inspection hook used by the browser playtest scripts. It is only
-// installed when the page is opened with ?debug=1.
+// Debug inspection hook, only installed with ?debug=1
 if (new URLSearchParams(window.location.search).has('debug')) {
   window.__d2f = { state, renderer };
 }

@@ -137,7 +137,6 @@ test('facing a block mines it automatically while the direction is held', () => 
   advance(game, 1.4);
   assert.equal(get(game, 1, 13), BLOCK.EMPTY);
   assert.equal(player.stats.blocksMined, 1);
-  // Holding the direction carries the miner through the opening afterwards.
   assert.ok(player.x > 1.5);
 });
 
@@ -372,7 +371,6 @@ test('Cryo cannot be aimed away from the rival', () => {
 });
 
 test('Overdrive speeds up both movement and mining, then expires', () => {
-  // Movement in open tunnel.
   const normalMove = newGame();
   normalMove.setDirection(0, 'right');
   advance(normalMove, 0.5);
@@ -384,7 +382,6 @@ test('Overdrive speeds up both movement and mining, then expires', () => {
   advance(boostedMove, 0.5);
   assert.ok(boostedMove.getPlayer(0).x > normalX + 0.2);
 
-  // Mining against the same block.
   const mineMap = makeMap();
   set(mineMap, 1, 13, BLOCK.SOIL);
   const normalDig = newGame({ map: { ...mineMap, cells: [...mineMap.cells] } });
@@ -430,7 +427,6 @@ test('snapshots report continuous positions, mining progress, and map changes on
   assert.equal(first.blocks[0].block, BLOCK.EMPTY);
   assert.ok(first.players[0].x > 1);
   assert.equal(first.players[0].y, 13.5);
-  // Per-tick snapshots no longer carry lifetime stats; they stay on the game.
   assert.equal(first.players[0].stats, undefined);
   assert.equal(game.getPlayer(0).stats.blocksMined, 1);
   assert.deepEqual(first.players[0].buffs, {});
@@ -453,7 +449,6 @@ test('players can disconnect and later resume', () => {
   assert.ok(game.getPlayer(0).x > 0.5);
 });
 
-/* ── Lucky blocks ───────────────────────────────────────────────────── */
 
 test('a lucky block digs quickly and Soften turns a 7×7 patch to soil', () => {
   const map = makeMap();
@@ -475,7 +470,6 @@ test('a lucky block digs quickly and Soften turns a 7×7 patch to soil', () => {
   assert.equal(lucky.kind, 'terrain');
   assert.equal(lucky.good, true);
   assert.equal(get(game, 2, 14), BLOCK.SOIL);
-  // Baseline columns are never rewritten by a gamble.
   assert.equal(get(game, 0, 12), BLOCK.GRANITE);
   assert.ok(player.stats.blocksMined >= 1);
 });
@@ -494,7 +488,6 @@ test('Echo Form breaks two blocks in a single dig', () => {
 
   assert.equal(get(game, 1, 13), BLOCK.EMPTY);
   assert.ok(player.buffs.echo > 0);
-  // The lucky dig itself rolls Echo and instantly clears the next face.
   assert.equal(get(game, 2, 13), BLOCK.EMPTY);
 
   assert.ok(advanceUntil(game, () => get(game, 3, 13) === BLOCK.EMPTY, 6));
@@ -568,7 +561,6 @@ test('Invert reverses movement and facing for a timed window', () => {
   assert.ok(player.x < xBefore);
 });
 
-/* ── Cheat mode ─────────────────────────────────────────────────────── */
 
 test('cheat mode instantly mines bedrock and hard-freezes the rival', () => {
   const map = makeMap();
@@ -610,7 +602,6 @@ test('turning cheat mode off restores normal mining rules', () => {
   assert.equal(game.getPlayer(0).mining, null);
 });
 
-/* ── Buffs, debuffs and tradeoffs ───────────────────────────────────── */
 
 test('lucky debuffs usually land on the rival', () => {
   const map = makeMap();
@@ -712,7 +703,6 @@ test('QTE freeze fills a decaying thaw meter until it breaks', () => {
   const start = victim.thawProgress;
   assert.ok(start > 0);
 
-  // Progress decays on its own, so a slow tapped meter must not hold.
   advance(game, 0.2);
   assert.ok(victim.thawProgress < start);
 
@@ -871,7 +861,6 @@ test('Build can overwrite diggable rock but not bedrock', () => {
 });
 
 test('Apotheosis empowers exactly one skill cast', () => {
-  // MegaBuild: one anchor becomes a 3×1 strip.
   const buildGame = newGame();
   buildGame.getPlayer(0).apotheosis = 1;
   const built = buildGame.castSkill(0, 'build', { cells: [{ col: 9, row: 13 }] });
@@ -887,7 +876,6 @@ test('Apotheosis empowers exactly one skill cast', () => {
   assert.equal(plain.empowered, false);
   assert.equal(plain.cells.length, 1);
 
-  // HyperDrive: the next Overdrive runs at ×5.
   const driveGame = newGame();
   driveGame.getPlayer(0).apotheosis = 1;
   const drive = driveGame.castSkill(0, 'overdrive', {});
@@ -897,7 +885,6 @@ test('Apotheosis empowers exactly one skill cast', () => {
   assert.equal(driveGame.getPlayer(0).buffs.overdrive, 0);
   assert.equal(driveGame.getPlayer(0).apotheosis, 0);
 
-  // Frostbite: a 5×5 patch of hard ice appears instantly.
   const cryoGame = newGame();
   cryoGame.getPlayer(0).apotheosis = 1;
   const frost = cryoGame.castSkill(0, 'cryo', { target: { col: 9, row: 13 } });
@@ -907,7 +894,6 @@ test('Apotheosis empowers exactly one skill cast', () => {
   assert.equal(get(cryoGame, 7, 11), BLOCK.ICE);
   assert.equal(get(cryoGame, 9, 13) === BLOCK.ICE, true);
 
-  // GigaBlast: 7×7 circle, so the square corners survive.
   const blastMap = makeMap();
   for (let dc = -3; dc <= 3; dc += 1) {
     for (let dr = -3; dr <= 3; dr += 1) set(blastMap, 6 + dc, 13 + dr, BLOCK.SOIL);

@@ -37,27 +37,24 @@
             Two players, one seam of rock. Drill toward the rival&rsquo;s baseline, sabotage
             their tunnel with skills, and step into a gate before they reach yours.
           </p>
-          <ul class="home-facts" aria-label="Match facts">
+          <!-- <ul class="home-facts" aria-label="Match facts">
             <li><strong>2</strong><span>players, one room</span></li>
             <li><strong>4 min</strong><span>match limit</span></li>
             <li><strong>20 Hz</strong><span>live state over WebSocket</span></li>
-          </ul>
+          </ul> -->
         </header>
 
         <div class="home-grid">
           <section class="panel home-briefing" aria-labelledby="briefing-title">
             <div class="panel-header">
               <h2 id="briefing-title">Description &amp; instructions</h2>
-              <span class="stamp">READ FIRST</span>
+              <!-- <span class="stamp">READ FIRST</span> -->
             </div>
 
             <p class="home-lead">
-              Dash2Frontier is a two-player race through one shared mine. Both players see
-              the same 72&nbsp;&times;&nbsp;28 map, rotated 180&deg; so the ground in front of
-              each of you is identical. You start in a small pocket on your own baseline and
-              have to reach the far end. Nothing you do can damage the rival directly &mdash;
-              you slow them down, and they slow you down, while each of you drills a route
-              through the rock.
+              Dash2Frontier is a two-player race through one shared mine. You start on your own baseline and
+              have to reach the opposite side. You can apply skills on your rival consuming energy, and digging
+              lucky blocks to gain or apply buffs and debuffs on to any of two players.
             </p>
 
             <ol class="briefing">
@@ -66,15 +63,11 @@
                 <div>
                   <strong>Drilling is the movement.</strong>
                   Hold <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys
-                  and your miner walks in that direction; the block directly in front is
-                  drilled automatically for as long as you face it. Release the keys and the
-                  current block still finishes, but you stay put until you hold a direction
-                  again. Turning abandons the block in progress and starts the new face from
-                  zero. The dark riveted blocks are bedrock: they never break, so route around
-                  them.
+                  to move; the block directly in front is
+                  drilled automatically. Digging time varies on the block color, while the dark riveted blocks are bedrock: they never break.
                 </div>
               </li>
-              <li>
+              <!-- <li>
                 <span class="step-no">02</span>
                 <div>
                   <strong>Every broken block pays energy.</strong>
@@ -82,11 +75,12 @@
                   to 100. Energy only buys skills, so there is no reason to sit on a full bar:
                   a skill you never fire is a problem your rival never has to solve.
                 </div>
-              </li>
+              </li> -->
               <li>
-                <span class="step-no">03</span>
+                <span class="step-no">02</span>
                 <div>
-                  <strong>Four skills, three of them aimed with the mouse.</strong>
+                  <strong>Four Skills</strong>
+                  Skills could be imposed by shortcuts, and possibly by mouse, in cost of energy.
                   <kbd>Q</kbd> drops barricades near the rival, <kbd>E</kbd> blows a 3&times;3
                   hole beside yourself, <kbd>R</kbd> overdrives your drill, and <kbd>F</kbd>
                   plants a delayed frost burst near the rival. <kbd>Q</kbd>, <kbd>E</kbd> and
@@ -95,14 +89,14 @@
                 </div>
               </li>
               <li>
-                <span class="step-no">04</span>
+                <span class="step-no">03</span>
                 <div>
                   <strong>Breach a gate to win.</strong>
-                  Only the top stretch (rows 0&ndash;6) and the bottom stretch (rows 21&ndash;27)
-                  of the rival&rsquo;s baseline count as gates. The middle of that baseline is
-                  solid bedrock, and your own spawn column is not a finish line. Walk into
+                  Only the top stretch and the bottom stretch
+                  of the rival&rsquo;s baseline count as gates. Walk into
                   either gate and the match ends immediately. At four minutes the player closer
                   to a gate wins; an exact tie is a draw.
+                  PS. You can use your rival&rsquo;s path to save time
                 </div>
               </li>
             </ol>
@@ -249,8 +243,7 @@
               <p class="auth-hint">
                 Your username signs you in; the avatar and display name appear in the mine.
               </p>
-              <!-- 沿用 Lab5 的注册字段：emoji 头像下拉 + 显示名
-                   （lab5 public/index.html:31-34，头像列表见 js/avatar.js） -->
+              <!-- From lab5: avatar select and display name -->
               <label class="field">
                 <span class="field-label">Avatar</span>
                 <select id="register-avatar" class="field-select">
@@ -304,19 +297,18 @@
             </div>
             <p id="auth-flash" class="form-message" role="status"></p>
             <p class="auth-guest-note">
-              A guest can play every mode; only ranked stats are skipped. Signed-in players
-              keep their record across restarts.
+              Signed-in players keep their record and across restarts.
             </p>
           </section>
         </div>
 
-        <footer class="home-footer">
+        <!-- <footer class="home-footer">
           <span>
             Run <code>npm install</code>, then <code>npm start</code>, and open
             <code>http://localhost:8000</code>.
           </span>
           <span>Desktop browser, mouse and sound on.</span>
-        </footer>
+        </footer> -->
       </div>
     </main>
 
@@ -603,8 +595,6 @@
 
     <div id="screen-flash" class="screen-flash" aria-hidden="true"></div>
 
-    <!-- Two real sound files, played through <audio>: a looping music bed and the
-         gate-breach stinger. Both are generated by tools/make-audio.mjs. -->
     <audio id="bgm" src="/audio/frontier-theme.wav" loop preload="auto" aria-hidden="true"></audio>
     <audio id="breach-sfx" src="/audio/gate-breach.wav" preload="auto" aria-hidden="true"></audio>
 

@@ -113,7 +113,7 @@ export class GameRenderer {
     this.you = index;
   }
 
-  /** Raw direction currently held by this client, used to predict own movement. */
+  // Raw direction client holds, used to predict own movement
   setLocalInput(direction) {
     this.localInput = direction || null;
   }
@@ -153,7 +153,7 @@ export class GameRenderer {
     this.targeting = targeting || null;
   }
 
-  /** Convert a browser pointer position into a map cell. */
+  // Turn pointer position into map cell
   screenToCell(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const localX = clientX - rect.left;
@@ -200,7 +200,7 @@ export class GameRenderer {
     if (touched.length > 0) this.redrawCells(touched);
   }
 
-  /** Repaint only the cells that changed instead of the whole 72×28 sheet. */
+  // Repaint only cells that changed
   redrawCells(indices) {
     if (!this.cells || this.mapW <= 0 || this.mapH <= 0) return;
     const ctx = this.mapCtx;
@@ -214,8 +214,7 @@ export class GameRenderer {
       if (block === BLOCK.EMPTY) this.drawTunnelTile(ctx, x, y, col, row);
       else this.drawBlockTile(ctx, x, y, col, row, block);
     }
-    // Start pads sit on top of the tile layer, so restore them if a mined or
-    // built cell happened to land in a spawn pocket.
+    // Start pads sit on top of tile layer, so restore if mined or built cell lands in spawn pocket
     this.drawStartPad(ctx, CONFIG.startCols[0], CONFIG.playerRows[0], 0);
     this.drawStartPad(ctx, CONFIG.startCols[1], CONFIG.playerRows[1], 1);
   }
@@ -363,7 +362,7 @@ export class GameRenderer {
     ctx.fillRect(bx, by, Math.max(1, Math.round(tile * 0.06)), bh);
     ctx.fillRect(bx, by, bw, Math.max(1, Math.round(tile * 0.06)));
 
-    // Classic Minecraft-style lucky block: gold face with a white question mark.
+    // Lucky block face, gold with white question mark
     if (block === BLOCK.LUCKY) {
       ctx.save();
       ctx.beginPath();
@@ -468,7 +467,7 @@ export class GameRenderer {
       }
     }
 
-    // A tiny highlight keeps the tile readable at small sizes.
+    // Tiny highlight keeps tile readable at small sizes
     if (tile >= 9) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.055)';
       ctx.fillRect(bx + 1, by + 1, Math.round(bw * 0.28), 1);
@@ -561,7 +560,7 @@ export class GameRenderer {
     this.addShake(good ? 2.4 : 3.4);
   }
 
-  /** Floating callout above one miner. Stacked so simultaneous events never overlap. */
+  // Floating callout above one miner, stacked so events do not overlap
   addPlayerText(index, text, tone = 'info') {
     const list = this.playerTexts[index];
     if (!list || !text) return;
@@ -716,8 +715,7 @@ export class GameRenderer {
     const dt = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
     this.time += dt;
-    // A single bad draw call must not kill the animation loop and freeze the
-    // whole board, so the frame is isolated and the loop always reschedules.
+    // Failed draw caught so loop keeps running
     try {
       this.update(dt);
       this.draw();
@@ -731,7 +729,7 @@ export class GameRenderer {
     this.shake *= Math.exp(-dt * 7);
     if (this.shake < 0.05) this.shake = 0;
 
-    // Fog eases its view radius in and out instead of snapping.
+    // Fog radius eases in and out
     const me = this.snapshot?.players?.[this.you];
     const fogActive = Boolean(me && (me.buffs?.fog || 0) > 0);
     this.fogActive = fogActive;
@@ -770,8 +768,7 @@ export class GameRenderer {
           continue;
         }
 
-        // Own miner is simulated locally between snapshots so latency and
-        // jitter do not turn held movement into stutter.
+        // Own miner simulated locally between snapshots so latency and jitter do not turn held movement into stutter
         if (i === this.you && this.#predictLocal(player, dt)) continue;
 
         const dx = player.x - view.x;
@@ -782,8 +779,7 @@ export class GameRenderer {
           view.y = player.y;
           continue;
         }
-        // Corrections are gentle for the local miner and only needed once the
-        // server disagrees by a meaningful amount.
+        // Corrections gentle for local miner, only needed once server disagrees by meaningful amount
         const ease = 1 - Math.exp(-dt * (i === this.you ? 10 : 26));
         view.x += dx * ease;
         view.y += dy * ease;
@@ -791,11 +787,7 @@ export class GameRenderer {
     }
   }
 
-  /**
-   * Advance the local miner from the last authoritative snapshot using the
-   * held direction and the shared movement constants. Returns false when the
-   * caller should interpolate toward the server instead.
-   */
+  // Advance local miner from last snapshot, return false when caller should interpolate instead
   #predictLocal(player, dt) {
     const view = this.viewPositions[this.you];
     if (!view || !this.localInput || this.snapshot.phase !== 'playing') return false;
@@ -836,7 +828,7 @@ export class GameRenderer {
     return true;
   }
 
-  /** Collision-only mirror of the server sweep, over the latest known cells. */
+  // Collision check mirrors server sweep
   #sweepAxis(pos, axis, delta) {
     if (!delta || !this.cells) return;
     const h = CONFIG.playerHalfSize;
@@ -1028,9 +1020,7 @@ export class GameRenderer {
         ctx.fillStyle = gradient;
         ctx.fillRect(x, y, w, h);
 
-        // Glow spilling past the map edge plus chevrons marching into the gate.
-        // Only the target gate gets the strong treatment, so the objective is
-        // unmistakable from anywhere on the map.
+        // Glow and chevrons point into target gate
         const margin =
           side === 'left'
             ? this.offsetX
@@ -1086,7 +1076,7 @@ export class GameRenderer {
         ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
         ctx.restore();
 
-        // Checkered finish line on the scoring edge, tinted with team colour.
+        // Checkered finish line on scoring edge, tinted with team colour
         const bandW = Math.max(3, Math.round(tile * 0.62));
         const edgeX = side === 'left' ? this.offsetX : this.offsetX + this.mapW - bandW;
         const checkSize = Math.max(3, Math.round(tile * 0.5));
@@ -1143,7 +1133,7 @@ export class GameRenderer {
           ctx.clip();
           ctx.fillStyle = 'rgba(28, 4, 7, 0.6)';
           ctx.fillRect(x, y, w, h);
-          // Red X hatch across the whole gate band.
+          // Red X hatch across whole gate band
           ctx.strokeStyle = `rgba(255, 74, 62, ${0.35 + pulse * 0.3})`;
           ctx.lineWidth = Math.max(1, tile * 0.09);
           const step = Math.max(6, tile * 0.62);
@@ -1179,8 +1169,7 @@ export class GameRenderer {
       }
     }
 
-    // Visually mark the sealed middle of each baseline. The spawn pockets are
-    // open but explicitly not scoring, so they are left unmarked.
+    // Visually mark sealed middle of each baseline, spawn pockets open but score nothing so left unmarked
     const sealedRanges = [];
     let runStart = null;
     for (let row = 0; row < this.rows; row += 1) {
@@ -1260,7 +1249,7 @@ export class GameRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // The inner ring closes as the burst is about to detonate.
+      // Inner ring closes as burst about to detonate
       ctx.strokeStyle = `rgba(210, 250, 255, ${0.5 + pulse * 0.35})`;
       ctx.beginPath();
       ctx.arc(cx, cy, Math.max(1, radius * (0.25 + remaining * 0.75)), 0, Math.PI * 2);
@@ -1287,7 +1276,7 @@ export class GameRenderer {
     const range = targeting.range || skill?.range || 0;
 
     ctx.save();
-    // Range bubble centred on whichever miner the skill is aimed around.
+    // Range bubble centred on miner skill aimed around
     ctx.fillStyle = 'rgba(245, 196, 81, 0.045)';
     ctx.beginPath();
     ctx.arc(originX, originY, range * tile, 0, Math.PI * 2);
@@ -1303,7 +1292,7 @@ export class GameRenderer {
 
     if (targeting.skill === 'build') {
       const mega = (this.snapshot?.players?.[this.you]?.apotheosis ?? 0) > 0;
-      // Legal cells inside the rival bubble.
+      // Legal cells inside rival bubble
       if (Array.isArray(targeting.legalCells)) {
         for (const cell of targeting.legalCells) {
           const x = this.offsetX + cell.col * tile;
@@ -1594,8 +1583,7 @@ export class GameRenderer {
     const cx = this.offsetX + view.x * tile;
     const cy = this.offsetY + view.y * tile;
     const blend = this.fogBlend;
-    // The visible radius starts wide and contracts as the fog settles in, then
-    // expands again when the debuff ends.
+    // Visible radius starts wide then contracts as fog settles in, expands again when debuff ends
     const outer = Math.max(tile * 5.6, 96) * (1.5 - blend * 0.5);
     const inner = tile * (2.6 - blend * 0.4);
     const gradient = ctx.createRadialGradient(cx, cy, inner, cx, cy, outer);
@@ -1607,7 +1595,7 @@ export class GameRenderer {
     ctx.fillStyle = gradient;
     ctx.fillRect(this.offsetX, this.offsetY, this.mapW, this.mapH);
 
-    // Drifting mist puffs make the grey wall read as fog rather than a mask.
+    // Mist puffs make wall read as fog
     const drift = (this.time * 11) % (outer * 2);
     for (let i = 0; i < 8; i += 1) {
       const angle = (i / 8) * Math.PI * 2 + this.time * 0.22;
@@ -1670,7 +1658,7 @@ export class GameRenderer {
     const hardFrozen = player.buffs?.freeze > 0;
     const qteFrozen = player.buffs?.qte > 0;
     if (hardFrozen) {
-      // Cheat-mode hard freeze: a red cage.
+      // Cheat mode freeze, red cage
       const tone = '255, 120, 96';
       const cage = 0.55 + 0.25 * Math.sin(this.time * 6);
       ctx.strokeStyle = `rgba(${tone}, ${cage})`;
@@ -1688,7 +1676,7 @@ export class GameRenderer {
         ctx.fillRect(px - 1, py - 1, 2.5, 2.5);
       }
     } else if (qteFrozen) {
-      // QTE freeze: a thaw meter drawn as a ring around the miner.
+      // QTE freeze, thaw meter drawn as ring around miner
       const progress = clamp(player.thaw?.progress ?? 0, 0, 1);
       const radius = tile * 0.82;
       ctx.lineWidth = Math.max(2, tile * 0.13);
@@ -1742,7 +1730,7 @@ export class GameRenderer {
     ctx.fillRect(x - tile * 0.2, y + tile * 0.12, tile * 0.14, tile * 0.24 + legSwing);
     ctx.fillRect(x + tile * 0.06, y + tile * 0.12, tile * 0.14, tile * 0.24 - legSwing);
 
-    // Suit and shoulders.
+    // Suit and shoulders
     ctx.fillStyle = team.dark;
     ctx.fillRect(x - tile * 0.3, y - tile * 0.18 + bob, tile * 0.6, tile * 0.5);
     ctx.fillStyle = team.main;
@@ -1750,7 +1738,7 @@ export class GameRenderer {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
     ctx.fillRect(x - tile * 0.28, y - tile * 0.17 + bob, tile * 0.56, Math.max(1, tile * 0.04));
 
-    // Head and helmet.
+    // Head and helmet
     const headY = y - tile * 0.35 + bob;
     ctx.fillStyle = '#c7906f';
     ctx.beginPath();
@@ -1774,7 +1762,7 @@ export class GameRenderer {
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    // Pickaxe.
+    // Pickaxe
     const swing = digging
       ? Math.sin(this.time * 18 + index * 1.7) *
         (0.55 + (player.mining.progress || 0) * 0.2)
@@ -1822,7 +1810,7 @@ export class GameRenderer {
       }
     }
 
-    // Nameplate.
+    // Nameplate
     const label = `${truncate(player.name || 'MINER', 12)}${isYou ? ' · YOU' : ''}`;
     const fontSize = Math.max(8, Math.min(11, tile * 0.42));
     ctx.font = `700 ${fontSize}px ${FONT_MONO}`;
