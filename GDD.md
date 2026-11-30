@@ -1,243 +1,245 @@
 # Dash2Frontier — Game Design Document
 
-最后更新：2026-11-24
+Last updated: 2026-11-30
 
-## 1. 游戏概述
+## 1. Game overview
 
-Dash2Frontier 是一款双人实时挖掘竞速网页游戏。两名玩家从同一张矿脉的两端出发，连续移动、自动挖穿方块、用鼠标瞄准技能干扰对手，先进入对方基线上半或下半的**能量门**者获胜。
+Dash2Frontier is a two-player, real-time mining race for the browser. Both players start at opposite ends of the same seam, move continuously, automatically drill the blocks they face, and aim skills with the mouse to disrupt the rival. The first player to enter the upper or lower **energy gate** on the rival's baseline wins.
 
-- 平台：桌面浏览器（键鼠）
-- 单局时长：4 分钟上限
-- 人数：2 人（房间制，服务端权威）
-- 账号：注册 / 登录 / 访客三种入口，战绩持久化并进入全服排行榜
-- 技术：Node.js + Express + Socket.IO + Canvas 2D，无构建步骤
+- Platform: desktop browser (keyboard and mouse)
+- Match length: four minutes maximum
+- Players: two, in a room, with a server-authoritative simulation
+- Accounts: register / sign in / guest, with persistent stats and a global leaderboard
+- Technology: Node.js + Express + Socket.IO + Canvas 2D, with no build step
 
-## 2. 核心循环
+## 2. Core loop
 
-1. 进入房间 → 双方到齐 → 3 秒倒计时。
-2. 玩家按住方向连续移动，面朝且接触的方块自动挖掘。
-3. 挖掘获得能量，消耗能量释放技能干扰对手。
-4. 挖到幸运方块时可获得 buff / debuff / tradeoff，改变双方节奏。
-5. 率先钻入对方任一能量门即获胜；超时则比较双方到最近敌方能量门的平面距离。
+1. Enter a room → both seats fill → three-second countdown.
+2. Hold a direction to move continuously; the block you face and touch is drilled automatically.
+3. Mining earns energy, which is spent on skills that disrupt the rival.
+4. Breaking a lucky block rolls a buff, debuff, or tradeoff that changes the pace for both players.
+5. The first player to enter any rival energy gate wins; if time expires, the player closer to the nearest enemy gate wins.
 
-## 3. 地图与目标
+## 3. Map and goals
 
-- 地图 72×28，180° 旋转对称，双方起始条件严格对等。
-- 每条基线只有**上半（第 0–6 行）**与**下半（第 21–27 行）**两段是能量门；中间 14 行封死为基岩。
-- 出生区位于基线中段（第 12–15 行），不是终点。
-- 地图生成包含：矿脉、基岩团块（clusters）、上下两侧的幸运方块、地图正中央的主题图案（pattern）。
-  - 2026-11-24 调整：移除纵向基岩断层与横向基岩岩架，避免地图被切成过于破碎的狭缝，保证幸运方块可达。
-  - 2026-11-24（B）调整：幸运方块密度提高后，基础基岩概率由 7.5% 上调至 9%，维持障碍压力。
-  - 2026-11-24（C）调整：生成完成后必须**确认上下门始终走得通**，校验不通过就换一个随机值重新生成，最多尝试 200 次；全部失败才使用保证连通的十字隧道回退地图，不再返回“未验证的最优结果”。
-- 中心图案在生成的最后一步应用，会覆盖地图正中所有**非基岩**方块，随种子随机三选一：
+- The map is 72×28 and 180° rotationally symmetric, so both players start with exactly equal conditions.
+- On each baseline, only the **top stretch (rows 0–6)** and the **bottom stretch (rows 21–27)** are energy gates; the middle 14 rows are sealed with bedrock.
+- The spawn area is in the middle of the baseline (rows 12–15) and is not a goal.
+- Map generation produces mineral veins, bedrock clusters, lucky blocks along the top and bottom, and a centre pattern.
+  - 2026-11-24: removed the vertical bedrock faults and horizontal bedrock shelves so the map would not be split into narrow slivers that made lucky blocks unreachable.
+  - 2026-11-24 (B): after increasing lucky-block density, raised the base bedrock probability from 7.5% to 9% to preserve obstacle pressure.
+  - 2026-11-24 (C): generation must **confirm that both gates remain walkable**; if validation fails, try another random seed, up to 200 attempts. Only if all attempts fail does it use a guaranteed-connected cross-tunnel fallback map instead of returning an unverified "best effort".
+- The centre pattern is applied as the final generation step and overwrites every **non-bedrock** block in the middle of the map. One of three patterns is chosen from the seed:
 
-  | 图案 | 组成 | 说明 |
+  | Pattern | Composition | Description |
   | --- | --- | --- |
-  | 太极 | 土壤 + 花岗岩 | 10×10，两极沿竖直方向分居上下，保证 180° 旋转下双方机会对等 |
-  | 圆环 | 土壤 + 黑曜石 | 从圆心向外 8 层同心环，偶数层土壤、奇数层黑曜石 |
-  | 空间 | 空气 | 正中 6 列整块清空（基岩保留），形成横穿中央的高速走廊 |
-- 每个种子都会用 Dijkstra 从双方出生点验证：
+  | Taiji | Soil + granite | 10×10; the two poles sit one above the other so both players have equal chances under 180° rotation |
+  | Rings | Soil + obsidian | Eight concentric rings from the centre outward; even rings are soil, odd rings are obsidian |
+  | Space | Air | Six centre columns are cleared entirely (bedrock is kept), forming a fast corridor straight through the middle |
+- Every seed is validated with Dijkstra from both spawns:
 
-  - 上下两个门均可到达；
-  - 最短挖掘路线落在 140–210 秒；
-  - 相对曼哈顿直线必须产生额外绕路。
+  - Both the top and bottom gates are reachable.
+  - The shortest mining route takes 140–210 seconds.
+  - The route requires extra detouring relative to the Manhattan straight line.
 
-## 4. 移动与挖掘
+## 4. Movement and mining
 
-- 位置为浮点格坐标，连续移动，不逐格跳跃。
-- 窄隧道内有“车道回正”辅助。
-- 面朝且接触的方块自动挖掘，松开方向键仍会完成当前方块。
-- 挖掘完成后玩家**不会自动进入**被挖空的格子；继续按住方向才会前进。
-- 转向会取消当前挖掘目标，进度归零。
-- 深色铆钉方块为基岩，不可挖掘，必须绕路。
+- Positions are floating-point cell coordinates with continuous movement, not cell-snapped jumps.
+- Narrow tunnels get a small "lane assist".
+- The block the player faces and touches is drilled automatically; releasing the direction keys still finishes the current block.
+- After a block breaks, the player **does not automatically move into** the cleared cell; keep holding a direction to advance.
+- Turning cancels the current dig target and resets progress to zero.
+- Dark riveted blocks are bedrock: they cannot be mined and must be routed around.
 
-| 方块 | 挖掘时间 |
+| Block | Mining time |
 | --- | --- |
-| Soil 土壤 | 1.0 s |
-| Sandstone 砂岩 | 1.8 s |
-| Granite 花岗岩 | 2.8 s |
-| Obsidian 黑曜石 | 4.0 s |
-| Hard Ice 坚冰（Frostbite） | 4.0 s |
-| Bedrock 基岩 | 不可挖掘 |
-| Barricade 技能路障 | 5.0 s |
-| Lucky Block 幸运方块 | 0.3 s × 簇内格数 |
+| Soil | 1.0 s |
+| Sandstone | 1.8 s |
+| Granite | 2.8 s |
+| Obsidian | 4.0 s |
+| Hard Ice (Frostbite) | 4.0 s |
+| Bedrock | never |
+| Barricade (skill) | 5.0 s |
+| Lucky Block | 0.3 s × cells in the cluster |
 
-## 5. 幸运方块
+## 5. Lucky blocks
 
-### 5.1 生成
+### 5.1 Generation
 
-- 只生成在地图上下两侧（第 1–6 行、第 21–26 行）。
-- 以 **簇** 为单位生成：55% 单格、30% 两格、15% 三格，沿水平或竖直方向连续摆放，整簇一起镜像到对侧；整簇必须全部落在可挖掘的岩层上。
-- 整簇被挖穿时一次性清除，并按**格数同时**逐格抽取效果（3 格簇可能一次触发 3 个效果）；挖掘耗时按簇大小放大（0.3 s × 格数），因此大簇收益高、风险也高。
-- 只替换可挖掘岩层，不替换基岩/空格，避开两条基线列与门洞。
-- 密度参数：`CONFIG.map.luckyCount`（每次放置的簇数），当前为 **28 簇**（2026-11-24 由 20 提高到 28）。
-- 外观沿用经典幸运方块：金色方块 + 白色问号，直接绘制在方块层，不再做彩虹流光等额外特效。
+- They spawn only in the top and bottom stretches (rows 1–6 and 21–26).
+- They are placed as **clusters**: 55% one cell, 30% two cells, 15% three cells, laid out in a straight horizontal or vertical line. The whole cluster is mirrored to the other side, and every cell must land on mineable rock.
+- Breaking the whole cluster clears it at once and rolls one effect per cell simultaneously (a three-cell cluster can trigger three effects at once). Mining time scales with the cluster size (0.3 s × cells), so larger clusters offer more reward and more risk.
+- Placement only replaces mineable rock, never bedrock or empty cells, and avoids both baselines and the gate alcoves.
+- Density parameter: `CONFIG.map.luckyCount` (clusters placed per side), currently **28** (raised from 20 on 2026-11-24).
+- The visual is the classic lucky block: a gold block with a white question mark, drawn directly in the block layer with no extra rainbow effects.
 
-### 5.2 抽取规则
+### 5.2 Roll rules
 
-1. 若挖掘者持有**好运**：结果必定为 buff，作用给自己，消耗 1 层好运（最多 2 层；好运本身不会再次被抽到，避免无限循环）。
-2. 否则若挖掘者处于**厄运**：结果必定为 debuff，作用给自己。
-3. 否则按权重从效果表抽取：
-   - buff / tradeoff：作用给自己；
-   - debuff：**80% 作用给对手，20% 作用给自己**（“偶尔也会给自己”）；
-   - 地形效果：直接改写幸运方块周围地形，与目标无关。
+1. If the digger holds **Luck**: the result is always a buff applied to the digger, consuming one Luck stack (up to two stacks; Luck itself cannot roll again, preventing an infinite loop).
+2. Otherwise, if the digger is under **Misfortune**: the result is always a debuff applied to the digger.
+3. Otherwise, roll from the weighted effect table:
+   - Buff / tradeoff: applied to the digger.
+   - Debuff: **80% chance to hit the rival, 20% chance to hit the digger** (occasionally it backfires).
+   - Terrain effect: rewrites the terrain around the lucky block and ignores targeting.
 
-### 5.3 效果表
+### 5.3 Effect table
 
-| 类别 | 效果 | 作用 | 说明 |
+| Type | Effect | Target | Description |
 | --- | --- | --- | --- |
-| Buff | 回响形态 Echo | 自己 | 8 秒内每次挖掘额外破坏正前方一个方块 |
-| Buff | 以手拒之 Reject | 自己 | 12 秒内免疫所有 debuff |
-| Buff | 好运 Luck | 自己 | 接下来 2 个幸运方块必定是 buff（四叶草 SVG 图标） |
-| Buff | 神化 Apotheosis | 自己 | 下一次技能释放被强化（详见 6.1），只生效一次 |
-| Debuff | 颠倒 Invert | 对手优先 | 6 秒内移动方向与朝向反转 |
-| Debuff | 迷雾 Fog | 对手优先 | 8 秒内只能看到自身周围有限视野，不可见区域被暗灰色雾覆盖，视野在开始/结束时收缩与恢复 |
-| Debuff | 吸能 Drain | 对手优先 | 立即清空全部能量 |
-| Debuff | 迟滞 Lag | 对手优先 | 10 秒内技能冷却 ×1.8 |
-| Debuff | 冻结 Freeze | 对手优先 | 原地冻结最多 6 秒；角色外圈显示解冻进度环，连按方向键涨进度、进度持续衰减，必须高频连打才能提前解冻 |
-| Debuff | 厄运 Misfortune | 对手优先 | 12 秒内该玩家挖到的幸运方块只会给自己上 debuff |
-| Tradeoff | 封锁 Lockdown | 全局 | 8 秒内双方能量门被红色 X 封住：门内玩家被推出，不能进入也不判定胜负；对双方同等，用于重置节奏 |
-| Tradeoff | 接管 Hijack | 自己 | 10 秒内不能改变方向，沿原方向持续挖掘，但挖掘 ×3 |
-| Tradeoff | 考试 Exam | 自己 | 弹出 3 道 100 以内加减法选择题，限时 10 秒；全对挖掘 ×2（20 秒），否则 ×0.5（20 秒） |
-| Tradeoff | 平衡 Balance | 自己 | 5 秒内：挖掘时若横向进度落后则 ×3，领先则 ÷3，进度相同则随机 |
-| Tradeoff | 平凡 Mundane | 自己 | 15 秒内免疫所有 buff 与 debuff（不免疫 tradeoff） |
-| 地形 | 软化 Soften | 地形 | 幸运方块周围 7×7 可挖岩层变为土壤 |
-| 地形 | 筑墙 Wall | 地形 | 玩家所在整列（除自身格子）变为黑曜石 |
-| 地形 | 硬化 Harden | 地形 | 幸运方块周围 3×3 岩层变为黑曜石 |
+| Buff | Echo | Self | For 8 seconds, each dig also breaks the block directly ahead |
+| Buff | Reject | Self | Immune to all debuffs for 12 seconds |
+| Buff | Luck | Self | The next two lucky blocks are guaranteed buffs (four-leaf-clover SVG icon) |
+| Buff | Apotheosis | Self | The next skill cast is empowered (see 6.1); consumed after one successful cast |
+| Debuff | Invert | Rival first | Movement and facing are reversed for 6 seconds |
+| Debuff | Fog | Rival first | For 8 seconds the player sees only a limited radius; unseen areas are covered in dark grey fog, and the view contracts/expands at the start and end |
+| Debuff | Drain | Rival first | Instantly empties all energy |
+| Debuff | Lag | Rival first | Skill cooldowns ×1.8 for 10 seconds |
+| Debuff | Freeze | Rival first | Frozen in place for up to 6 seconds; a thaw ring around the miner fills when direction keys are mashed but decays over time, so only fast mashing breaks out early |
+| Debuff | Misfortune | Rival first | For 12 seconds, lucky blocks this player digs only apply debuffs to themselves |
+| Tradeoff | Lockdown | Global | Both energy gates are sealed with a red X for 8 seconds: players inside are pushed out, entry is blocked, and no goal is scored; symmetric for both players |
+| Tradeoff | Hijack | Self | Cannot turn for 10 seconds and keeps drilling in the current direction, but mining is ×3 |
+| Tradeoff | Exam | Self | Three multiple-choice addition/subtraction questions (numbers up to 100) in 10 seconds; all correct gives mining ×2 for 20 seconds, otherwise ×0.5 |
+| Tradeoff | Balance | Self | For 5 seconds: mining ×3 while behind on horizontal progress, ÷3 while ahead, random when level |
+| Tradeoff | Mundane | Self | Immune to all buffs and debuffs for 15 seconds (tradeoffs are not immune) |
+| Terrain | Soften | Terrain | Turns the 7×7 mineable rock around the lucky block into soil |
+| Terrain | Wall | Terrain | Turns the player's entire column (except their own cell) into obsidian |
+| Terrain | Harden | Terrain | Turns the 3×3 rock around the lucky block into obsidian |
 
-### 5.4 安全约束
+### 5.4 Safety constraints
 
-- 地形效果永不改写两条基线列，也不覆盖任何玩家所在格，避免封死能量门或把玩家埋进方块。
-- Blast 炸掉的幸运方块不触发效果，只有真正挖穿才抽取。
-- 所有抽取、目标选择、免疫判断与数值施加都由服务端完成。
+- Terrain effects never rewrite the two baselines and never cover a cell occupied by either player, so they cannot seal a gate or bury a player in a block.
+- A lucky block destroyed by Blast does not trigger its effect; only a real dig rolls the reward.
+- All rolls, targeting, immunity checks, and numeric effects are performed on the server.
 
-## 6. 技能
+## 6. Skills
 
-| 键 | 技能 | 消耗 | 冷却 | 瞄准 | 效果 |
+| Key | Skill | Cost | Cooldown | Aiming | Effect |
 | --- | --- | --- | --- | --- | --- |
-| Q / 1 | Build | 35 | 10 s | 对手附近 | 在对手 9 格内放置 1–3 个路障，可覆盖已有非基岩方块 |
-| E / 2 | Blast | 50 | 25 s | 自身附近 | 10 格内 3×3 爆破（不含基岩） |
-| R / 3 | Overdrive | 30 | 18 s | 立即 | 5 秒挖掘 ×1.8、移动 ×1.25 |
-| F / 4 | Cryo | 30 | 18 s | 对手附近 | 0.45 秒后冰爆，命中者 4 秒挖掘 ×0.45、移动 ×0.6 |
+| Q / 1 | Build | 35 | 10 s | Near the rival | Place 1–3 barricades within 9 cells of the rival; can overwrite existing non-bedrock blocks |
+| E / 2 | Blast | 50 | 25 s | Near yourself | 3×3 blast within 10 cells (bedrock is spared) |
+| R / 3 | Overdrive | 30 | 18 s | Instant | Mining ×1.8 and movement ×1.25 for 5 seconds |
+| F / 4 | Cryo | 30 | 18 s | Near the rival | Frost burst after 0.45 s; anyone hit mines ×0.45 and moves ×0.6 for 4 seconds |
 
-- Q/E/F 进入鼠标瞄准模式，左键确认，右键/Esc 取消。
-- 服务端重新校验目标、范围、能量与冷却。
-- Build 现在可以**替换**目标位置上已有的任意非基岩方块（包括矿脉与对手的路障），只有基岩会被拒绝。
+- Q/E/F enter mouse-aiming mode: left-click confirms, right-click or Esc cancels.
+- The server revalidates target, range, energy, and cooldown.
+- Build can now **replace** any non-bedrock block at the target cell (including veins and the rival's barricades); only bedrock is rejected.
 
-### 6.1 神化强化
+### 6.1 Apotheosis enhancements
 
-持有神化（Apotheosis）时，**下一次成功释放**的技能会变成强化版，释放后立即消耗：
+While holding Apotheosis, the **next successful skill cast** becomes its empowered form and is consumed immediately after release:
 
-| 原技能 | 强化形态 | 效果 |
+| Base skill | Empowered form | Effect |
 | --- | --- | --- |
-| Build | MegaBuild | 每个锚点横向展开为 3×1 的区域，一次封住整条走廊 |
-| Overdrive | HyperDrive | 移动速度 ×5（取代原本的 ×1.25） |
-| Cryo | Frostbite | 冰爆范围内的 5×5 区域直接变为黑曜石硬度的坚冰（Hard Ice），不压玩家、不改基线 |
-| Blast | GigaBlast | 爆炸扩张为 7×7 的圆形，角落保留 |
+| Build | MegaBuild | Each anchor expands horizontally into a 3×1 area, sealing a whole corridor at once |
+| Overdrive | HyperDrive | Movement speed ×5 (replaces the normal ×1.25) |
+| Cryo | Frostbite | The 5×5 area inside the burst becomes Hard Ice with obsidian hardness; it does not crush players or change baselines |
+| Blast | GigaBlast | The explosion expands to a 7×7 circle with the corners kept |
 
-- 瞄准预览会同步显示强化后的范围（3 格 Build、7×7 圆形 Blast）。
-- 神化与能量、冷却校验无关：即使释放失败（非法目标/能量不足）也不会被消耗。
+- The aiming preview shows the enlarged area (three-cell Build, 7×7 circular Blast).
+- Apotheosis is independent of energy and cooldown checks: a failed cast (illegal target or insufficient energy) does not consume it.
 
-## 7. 状态系统
+## 7. Status system
 
-所有状态都由服务端维护并写入快照，客户端只负责显示。
+Every status is maintained by the server and included in snapshots; the client only displays it.
 
-### 7.1 类别
+### 7.1 Categories
 
-- **Buff**：正面状态，默认作用于挖掘者。
-- **Debuff**：负面状态，默认优先作用于对手（来自幸运方块）。
-- **Tradeoff**：收益与代价并存，默认作用于挖掘者。
+- **Buff:** positive status, normally applied to the digger.
+- **Debuff:** negative status, normally aimed at the rival (from lucky blocks).
+- **Tradeoff:** benefit and cost together, normally applied to the digger.
 
-### 7.2 免疫优先级
+### 7.2 Immunity priority
 
-1. `平凡`：免疫所有 buff 与 debuff，不免疫 tradeoff。
-2. `以手拒之`：免疫所有 debuff。
-3. 被免疫的效果仍会广播“已抵抗”的反馈，但不产生数值变化。
+1. `Mundane`: immune to all buffs and debuffs; tradeoffs are not blocked.
+2. `Reject`: immune to all debuffs.
+3. Immune effects still broadcast a "resisted" cue but produce no numeric change.
 
-### 7.3 叠加规则
+### 7.3 Stacking rules
 
-- 同一状态重复获得时刷新持续时间（取最大值），不叠加倍率。
-- 不同状态之间乘算：挖掘倍率 = Overdrive × Cryo × Hijack × Balance × ExamPass × ExamFail。
-- 移动倍率取**最高优先级**而非乘算：HyperDrive（×5）> Overdrive（×1.25）> Cryo（×0.6），避免叠乘出荒谬速度。
-- 注入类状态（吸能）立即结算，不占状态栏时间；神化是“充能”型 buff，显示为 READY，成功释放一次技能后清零。
-- 冻结的 QTE 进度（`thaw.progress`）由服务端维护并随快照下发，客户端只负责画环。
+- Reapplying the same status refreshes its duration (to the maximum) instead of stacking multipliers.
+- Different statuses multiply: mining multiplier = Overdrive × Cryo × Hijack × Balance × ExamPass × ExamFail.
+- Movement multipliers use the **highest priority**, not multiplication: HyperDrive (×5) > Overdrive (×1.25) > Cryo (×0.6), avoiding absurd stacked speed.
+- Instant statuses (Drain) resolve immediately and do not occupy the status bar; Apotheosis is a charge-type buff shown as READY and clears after one successful skill.
+- The Freeze QTE progress (`thaw.progress`) is maintained by the server and included in snapshots; the client only draws the ring.
 
-## 8. 作弊模式与开发者菜单
+## 8. Cheat mode and developer menu
 
-### 8.1 作弊模式（隐藏）
+### 8.1 Cheat mode (hidden)
 
-- 对局中连按三次 `C` 开启，开启后按一次 `C` 关闭。
-- 开启时同时生效：秒挖、可挖基岩、对手原地硬冻结 6 秒（非 Cryo）。
-- 关闭后立即恢复常规挖掘与基岩规则。
+- Press `C` three times during a match to enable it; press `C` once afterwards to disable it.
+- While enabled, all three effects are active: instant mining, mineable bedrock, and a hard six-second freeze on the rival (not Cryo's slow).
+- Disabling it immediately restores normal mining and bedrock rules.
 
-### 8.2 开发者菜单（隐藏）
+### 8.2 Developer menu (hidden)
 
-- 对局中连按三次 `]` 打开右侧侧边栏，再次三连 `]` 或点击关闭按钮收起。
-- 侧边栏列出所有 buff / debuff / tradeoff，可选择作用对象（自己 / 对手）后立即触发。
-- 用于测试与演示，所有效果仍由服务端施加。
+- Press `]` three times during a match to open the sidebar on the right; press `]` three times again or click the close button to close it.
+- The sidebar lists every buff / debuff / tradeoff and lets you choose the target (self / rival) before firing it immediately.
+- It is intended for testing and demos; every effect is still applied by the server.
 
-## 9. 反馈与信息层级
+## 9. Feedback and information hierarchy
 
-2026-11-24 调整：事件反馈不再全部堆在右上角。
-2026-11-24（B）调整：所有状态图标改为统一的 24×24 手绘 SVG（描边、圆角、`currentColor`），状态栏放大并显示「图标 + 名称 + 剩余时间」。
-2026-11-24（C）调整：HUD 精简为“倒计时 + 能量 + 状态”三层信息，状态改为图标优先的紧凑排布。
+- 2026-11-24: event feedback is no longer piled into the top-right corner.
+- 2026-11-24 (B): all status icons became a unified 24×24 hand-drawn SVG set (strokes, rounded caps, `currentColor`), and the status bar was enlarged to show icon + name + remaining time.
+- 2026-11-24 (C): the HUD was reduced to three layers: timer + energy + statuses, with statuses arranged icon-first and compactly.
 
-- **角色事件**：发生在某个玩家身上的事情显示在该角色头顶的浮动文字中（如 FROZEN、DRAINED、LUCK），多条同时出现时向上堆叠，不重叠。字号约为旧的 1.7 倍，并带描边底板，保证在矿道背景上清晰可读。
-- **全局事件**：地图级的提示显示在地图上方空白处（如 GATES SEALED、CHEAT MODE、MATCH OPEN）。
-- **玩家卡**：不再重复显示每人的进度条——顶部倒计时下已经有双方推进进度。能量条改为横贯卡片的宽条，`Energy` 字样贴在条的一端，实时数字居中显示在条内。
-- **状态栏**：以图标为主体，图标下方是提炼过的短标签（BOOST / ECHO / APO / HYPER / FOG / LOCK…），不再占用横向文字宽度。状态过多时**不换行**，超出卡片宽度的图标向右渐隐。
-- **悬停提示**：只保留游戏内的自绘 tooltip（不再叠加浏览器原生 `title`），并改为 `requestAnimationFrame` + `translate3d` 跟随，鼠标移动时不再掉帧。
-- **门与封锁**：玩家的目标门有脉动的外溢光晕与朝门内行进的三连箭头，得分边缘铺一条队伍配色的黑白格子终点线；Lockdown 生效时，两个能量门被红色 X 斜纹铺满，倒计时直接显示在门上（不再占用顶部通知条）；门在此期间的进入会被拒绝，已站在门内的玩家被推出到门外。
-- **幸运方块结算**：挖开幸运方块时，地图上方中央弹出「图标 + 效果名 + 类型/时长/作用对象」的卡片，明确告知这次抽到了什么；原有的头顶浮字仍然保留。
-- **迷雾**：被 Fog 遮挡的区域使用暗灰色雾（叠加数团缓慢漂移的雾块），并在效果开始/结束时播放视野收缩/扩张动画。
-- **系统提示**：连接、房间、非法操作等仍使用右上角 toast。
+- **Character events:** things that happen to a player appear as floating text above that character (for example FROZEN, DRAINED, LUCK). Multiple events stack upward without overlapping. The font is about 1.7× the old size and has an outlined backing plate so it stays readable over the mine.
+- **Global events:** map-level notices appear in the blank space above the map (for example GATES SEALED, CHEAT MODE, MATCH OPEN).
+- **Player cards:** per-player progress bars are gone because the top timer already shows both players' progress. Energy is a wide bar across the card, with `Energy` at one end and the live number centred inside.
+- **Status bar:** icon-first with a short label underneath (BOOST / ECHO / APO / HYPER / FOG / LOCK…), so statuses no longer consume horizontal text width. When there are too many, they **do not wrap**; icons past the card width fade to the right.
+- **Hover tooltips:** only the in-game custom tooltip remains (no native browser `title`), and it follows the mouse with `requestAnimationFrame` + `translate3d` so moving the mouse does not drop frames.
+- **Gates and Lockdown:** the target gate has a pulsing outer glow and three inward-pointing arrows; the scoring edge has a team-coloured black-and-white checkered finish line. During Lockdown, both gates are covered with red X stripes and the countdown is drawn on the gates themselves (no longer in the top notice strip); entering during Lockdown is rejected and players already inside are pushed out.
+- **Lucky-block resolution:** breaking a lucky block pops a centre-top card with icon + effect name + type/duration/target, making the result explicit. The older floating text above the miner is still kept.
+- **Fog:** Fogged areas use dark grey fog (several slowly drifting banks) and play a view-contraction/expansion animation when the effect starts and ends.
+- **System messages:** connection, room, and illegal-action notices still use top-right toasts.
 
-## 9.5 账号、战绩与排行榜
+## 9.5 Accounts, stats, and leaderboard
 
-- **注册**：`POST /register`，字段为 username（3–16 位 `\w`）与 password（6–64 位）；用户名同时作为矿道里的 call sign（`name` 仍可作为兼容字段传入，省略时默认等于 username）。服务端依次校验空值、用户名格式、长度与重名，返回可直接展示的错误文案；成功后直接建立登录态，减少演示步骤。
-- **登录**：`POST /signin`，错误用户名与错误密码返回同一条「Incorrect username or password」，避免暴露账号是否存在；登录成功后 `session.regenerate()` 换发新的 session id，防止会话固定攻击。
-- **会话**：`express-session` + HTTP-only cookie（`sameSite=lax`，7 天，滚动续期），session 数据由 `server/session-store.js` 以原子写持久化到 `data/sessions.json`，服务端重启后登录态仍然有效。Socket.IO 握手通过 `io.engine.use(session)` 共享同一会话，因此座位与账号天然绑定，不额外下发令牌。
-- **访客**：登录页点 **Continue as guest** 即可开局，不需要用户名，显示为 **Guest**；座位记录为 `account = null`，结算不会写入任何账号。同一账号不能同时占两个座位。
-- **口令存储**：Node 内置 `crypto.scrypt`，salt 16 字节，N=16384 / r=8 / p=1 / keylen 64，格式 `scrypt$N$r$p$salt$key`；比较使用 `timingSafeEqual`。未使用 argon2/bcrypt，避免评分机上 `npm install` 触发原生编译的风险。
-- **战绩**：每局结束由服务端在 `#recordResult` 写入双方账号（场次、胜/负/平、最快破门毫秒、累计方块/技能/移动格、最佳进度、最近一次对局时间），客户端无法伪造。
-- **排行榜**：排序键为 胜场 → 胜率 → 最快破门 → 挖掘量 → 用户名；首页与结算页各展示 Top 10，登录玩家高亮。接口 `GET /api/ranking?limit=n` 只读。
-- **持久化**：`data/users.json` 采用临时文件 + 原子 rename 写入；解析失败时备份为 `users.json.corrupt-<时间戳>` 并以空库启动，保证服务器始终能起来。
+- **Home screen:** the account panel sits on the right of the home page (full instructions on the left), with links between sign-in, registration, and **Continue as guest**. A valid session skips the instructions and resumes into the room menu.
+- **Registration:** `POST /register` with username, avatar, display name, and password. The account system follows the COMP4021 Lab 5 game-room flow: username rules are Lab 5's word-character check plus this project's 3–16 length rule; the display name is at most 16 characters; the password must be 6–64 characters. The server rejects empty fields, invalid usernames, over-long names, short/long passwords, and duplicate usernames, returning a displayable `{ error }`. Passwords are hashed with **argon2** (Lab 5). Registration signs the player in immediately; the response is `{ success: true }` and the client then calls `/validate`.
+- **Sign-in:** `POST /signin` with username and password. An unknown username and a wrong password return the same `Incorrect username/password.` message so the API does not reveal which accounts exist. On success the server regenerates the session id (`session.regenerate()`) to prevent session fixation and returns `{ user }` with the public account (including stats).
+- **Session:** `express-session` with an HTTP-only cookie (`sameSite=lax`, seven days, rolling). Session data is persisted by `server/session-store.js` with an atomic write to `data/sessions.json`, so a refresh, browser restart, or server restart keeps the player signed in. Socket.IO shares the same session through `io.engine.use(session)`, so a seat is bound to the account without a separate token. The session itself stores only `{ username, avatar, name }`.
+- **Guest:** choose **Continue as guest** on the home screen; no username is required, the player is shown as **Guest**, and their seat records `account = null`, so the result is never written to any account. Guest play is otherwise identical. An explicit guest room payload also overrides a signed-in cookie, so the same browser can take the other seat without producing ranked stats. The same account cannot occupy both seats.
+- **Avatar:** the avatar dropdown is populated from the Lab 5 emoji list (`public/js/avatar.js`). The emoji appears on the account card and in the leaderboard; the display name is used in the mine.
+- **Password storage:** `argon2` hashing (Lab 5), no plaintext, and the hash is never sent to the browser.
+- **Stats:** when a match ends, the server's `#recordResult` writes the result for each signed-in seat: matches, wins/losses/draws, fastest breach in milliseconds, cumulative blocks/skills/cells, best progress, and last-played time. The client cannot forge any of it.
+- **Ranking:** sort keys are wins → win rate → fastest breach → blocks mined → username. The room menu and results overlay each show a Top 10; the signed-in player is highlighted. `GET /api/ranking?limit=n` is read-only.
+- **Persistence:** `data/users.json` uses the Lab 5 shape keyed by username (`avatar`, `name`, `password` hash) plus this project's `createdAt` and `stats`. Writes use a temp file + atomic rename. If parsing fails, the file is backed up as `users.json.corrupt-<timestamp>` and the server starts with an empty account table so it always boots. Sessions and the cookie signing secret are stored alongside it; runtime files under `data/` are gitignored.
 
-## 10. 联机与权威性
+## 10. Networking and authority
 
-- 房间码 5 位纯数字，最多 2 人。
-- 服务端模拟 tick 33 ms（约 30 Hz），但**快照按 `CONFIG.snapshotHz`（当前 20 Hz）限流广播**，慢网络下不再被 30 条/秒的完整状态刷屏。
-- 客户端握手时按 `['websocket', 'polling']` 的顺序请求传输方式，因此正常情况下连接建立即使用 WebSocket；仅当服务器或网络不允许时才回退到 HTTP polling。大厅与对局画面的传输徽章显示实际使用的通道与快照频率，便于演示与验收。
-- 快照只包含活跃状态（`buffs` 中仅保留剩余时间 > 0 的项），不再每帧重复广播 15 个归零计时器、统计数据和考试题目。
-- 考试题目只在开始时通过一次 `game:fx` 的 `examStart` 事件下发（中途加入用 `game:exam` 补发），快照中只保留考试 id 与倒计时。
-- 客户端对**自己的角色做本地预测**：按住方向时以共享的移动/碰撞常量推进视图，只有与服务端位置偏差超过约 1.4 格才强制拉回；偏差较小时改为缓慢校正。对手仍使用插值渲染。
-- 地图变化通过快照中的增量同步，客户端只重绘变化的格子（不再每次整图重建）；状态、能量、冷却、胜负全部由服务端计算。
-- 断线后可用 sessionStorage 令牌恢复座位。
+- Room codes are five digits and a room holds at most two players.
+- The server simulates at a 33 ms tick (about 30 Hz), but **snapshots are throttled to `CONFIG.snapshotHz` (currently 20 Hz)**, so a slow network is not flooded with 30 full-state messages per second.
+- The client handshake requests `['websocket', 'polling']`, so a normal connection uses WebSocket from the start and falls back to HTTP polling only when the server or network does not allow it. The lobby and match HUD display the actual transport and snapshot rate for demos and marking.
+- Snapshots carry only active state (`buffs` keeps only entries with remaining time > 0) and no longer repeat 15 zeroed timers, stats, or exam questions every frame.
+- Exam questions are sent once at start through a `game:fx` `examStart` event (with a `game:exam` resend for mid-match joiners); snapshots keep only the exam id and countdown.
+- The client **predicts its own miner locally**: while holding a direction it advances the view using the shared movement/collision constants, and only snaps back when the position differs from the server by about 1.4 cells; smaller differences are corrected slowly. The rival is still interpolated.
+- Map changes are synchronised as snapshot deltas, and the client redraws only changed cells (no full-map rebuild every frame). Statuses, energy, cooldowns, and win/loss are all server-computed.
+- After a disconnect, the seat can be resumed with the token kept in `sessionStorage`.
 
-## 11. 平衡参数
+## 11. Balance parameters
 
-集中在 `shared/config.js`：
+Everything lives in `shared/config.js`:
 
-- 地图尺寸、门行段、起始区、方块时间
-- 幸运方块数量与上下分布
-- 各类状态的持续时间、倍率、免疫规则
-- 技能消耗/冷却/范围、能量恢复、比赛时长
-- 作弊冻结时长、开发者菜单可用性
+- Map dimensions, gate rows, spawn area, block times
+- Lucky-block count and top/bottom distribution
+- Duration, multipliers, and immunity rules for every status
+- Skill costs/cooldowns/ranges, energy regeneration, match length
+- Cheat freeze duration and developer-menu availability
 
-## 12. 测试
+## 12. Tests
 
-`npm test` 使用 Node 内置 test runner（当前 75 项），覆盖：
+`npm test` uses Node's built-in test runner and currently runs **78 tests**, covering:
 
-- 地图对称性、门洞/出生区、可达性、幸运方块簇分布与中心 pattern
-- 连续移动、碰撞、自动挖掘、胜负、超时
-- 四个技能与资源校验、Build 覆盖非基岩方块、神化强化的四种形态
-- 幸运方块抽取、多格簇同时触发、目标规则、免疫、各类状态倍率
-- 作弊模式、开发者菜单、考试判定、QTE 衰减进度环
-- 房间创建/加入/重连/重开/作弊事件、考试题目只随事件下发
-- 账号：scrypt 哈希/校验、注册校验与重名、会话注册-校验-登出-登录全流程、登录态跨服务器重启恢复、同账号双座拒绝、排行榜排序、真实损坏账号文件的恢复、登录玩家结算后战绩落库、访客不写战绩
+- Map symmetry, gate alcoves/spawn pockets, reachability, lucky-block cluster distribution, and the centre pattern
+- Continuous movement, collision, auto-drilling, win/loss, and timeout
+- All four skills and resource validation, Build overwriting non-bedrock blocks, and all four Apotheosis forms
+- Lucky-block rolls, multi-cell simultaneous triggers, targeting rules, immunity, and every status multiplier
+- Cheat mode, developer menu, exam adjudication, and the QTE decay ring
+- Room create/join/reconnect/rematch/cheat events, and exam questions delivered only with the event
+- Accounts: argon2 hashing, registration validation and duplicate rejection, the full register/validate/sign-out/sign-in HTTP flow including session rotation, login surviving a server restart, one account per room seat, ranking order, recovery from genuinely corrupt account and session files, stats recorded for a signed-in player after a match, and guest seats excluded from the ranking
 
-## 13. 后续可扩展
+## 13. Future extensions
 
-- 观战模式、找回密码、赛季排行榜
-- 触屏虚拟方向键
-- 更多幸运方块效果与组合
+- Spectator mode, password recovery, and seasonal leaderboards
+- On-screen virtual direction controls for touch devices
+- More lucky-block effects and combinations

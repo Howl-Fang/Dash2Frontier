@@ -9,7 +9,7 @@ import { io as createClient } from 'socket.io-client';
 import { CONFIG } from '../shared/config.js';
 import { createGameServer } from '../server/index.js';
 import { JsonSessionStore } from '../server/session-store.js';
-import { createUserStore, hashPassword, verifyPassword, validateRegistration } from '../server/users.js';
+import { createUserStore } from '../server/users.js';
 
 const fastConfig = (overrides = {}) => ({
   ...CONFIG,
@@ -67,64 +67,193 @@ const ackFor = (socket, event, payload, timeout = 4000) =>
     });
   });
 
-
-test('passwords hash to a verifiable scrypt string and never match another password', async () => {
-  const hash = await hashPassword('correct horse');
-  assert.match(hash, /^scrypt\$16384\$8\$1\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/);
-  assert.equal(await verifyPassword('correct horse', hash), true);
-  assert.equal(await verifyPassword('correct horsE', hash), false);
-  assert.equal(await verifyPassword('', hash), false);
-  assert.equal(await verifyPassword('correct horse', 'not-a-hash'), false);
-  assert.equal(await verifyPassword('correct horse', 'scrypt$1$2$3$bad$bad'), false);
-
-  const again = await hashPassword('correct horse');
-  assert.notEqual(again, hash, 'every hash uses a fresh salt');
-});
-
-test('registration validation rejects bad input with a usable message', () => {
-  assert.equal(validateRegistration({ username: 'ab', name: 'A', password: 'longenough' }).ok, false);
-  assert.equal(
-    validateRegistration({ username: 'has space', name: 'A', password: 'longenough' }).ok,
-    false,
-  );
-  const noCallSign = validateRegistration({
-    username: 'tony',
-    name: '',
-    password: 'longenough',
+const connectClient = async (port, cookie) => {
+  const client = createClient(`http://127.0.0.1:${port}`, {
+    autoConnect: false,
+    reconnection: false,
+    forceNew: true,
+    transports: ['websocket'],
+    ...(cookie ? { extraHeaders: { Cookie: cookie } } : {}),
   });
-  assert.equal(noCallSign.ok, true, 'the call sign defaults to the username');
-  assert.equal(noCallSign.name, 'tony');
-  assert.equal(validateRegistration({ username: 'tony', name: 'T', password: 'short' }).ok, false);
-  assert.equal(
-    validateRegistration({ username: 'tony', name: 'T', password: 'x'.repeat(65) }).ok,
-    false,
-  );
+  const ready = waitFor(client, 'connect');
+  client.connect();
+  await ready;
+  return client;
+};
 
-  const ok = validateRegistration({ username: 'tony_1', name: '  Tony   Lee  ', password: 'secret1' });
-  assert.equal(ok.ok, true);
-  assert.equal(ok.name, 'Tony Lee', 'call sign is trimmed and whitespace-collapsed');
+const VALID_ACCOUNT = Object.freeze({
+  username: 'nina',
+  avatar: 'Panda',
+  name: 'Nina',
+  password: 'secret1',
 });
 
-test('the user store rejects duplicates, verifies sign-ins and ranks players', async () => {
+
+test('registration validates every field and stores an argon2 hash', async () => {
+  const dir = makeDataDir();
+  const server = createGameServer({ config: fastConfig(), dataDir: dir });
+  const port = await server.listen(0);
+  try {
+    const empty = await post(port, '/register', {
+      username: 'nina',
+      avatar: '',
+      name: '',
+      password: '',
+    });
+    assert.match((await empty.json()).error, /cannot be empty/i);
+
+    const spacedUser = await post(port, '/register', {
+      ...VALID_ACCOUNT,
+      username: 'bad name',
+    });
+    assert.match((await spacedUser.json()).error, /word chars/i);
+
+    const shortUser = await post(port, '/register', { ...VALID_ACCOUNT, username: 'ab' });
+    assert.match((await shortUser.json()).error, /3–16/);
+
+    const longName = await post(port, '/register', {
+      ...VALID_ACCOUNT,
+      name: 'x'.repeat(17),
+    });
+    assert.match((await longName.json()).error, /at most 16/i);
+
+    const shortPass = await post(port, '/register', { ...VALID_ACCOUNT, password: '123' });
+    assert.match((await shortPass.json()).error, /at least 6/i);
+
+    const longPass = await post(port, '/register', {
+      ...VALID_ACCOUNT,
+      password: 'x'.repeat(65),
+    });
+    assert.match((await longPass.json()).error, /at most 64/i);
+
+    const registered = await post(port, '/register', VALID_ACCOUNT);
+    assert.deepEqual(await registered.json(), { success: true });
+    const cookie = readCookie(registered);
+    assert.ok(cookie, 'registration signs the player in');
+
+    const raw = server.store.readUsers().nina;
+    assert.match(raw.password, /^\$argon2/);
+    assert.notEqual(raw.password, VALID_ACCOUNT.password);
+    assert.equal(raw.avatar, 'Panda');
+    assert.equal(raw.name, 'Nina');
+
+    const validated = await get(port, '/validate', cookie);
+    const body = await validated.json();
+    assert.equal(body.user.username, 'nina');
+    assert.equal(body.user.name, 'Nina');
+    assert.equal(body.user.avatar, 'Panda');
+    assert.equal(body.user.stats.matches, 0);
+    assert.equal('password' in body.user, false, 'the hash never leaves the server');
+
+    const duplicate = await post(port, '/register', { ...VALID_ACCOUNT, name: 'Nina 2' });
+    assert.match((await duplicate.json()).error, /already taken/i);
+
+    const anonymous = await get(port, '/validate');
+    assert.match((await anonymous.json()).error, /Not Logged In!/);
+  } finally {
+    await server.close();
+    cleanupDir(dir);
+  }
+});
+
+test('sign in rotates the session, and sign out only clears the user', async () => {
+  const dir = makeDataDir();
+  const server = createGameServer({ config: fastConfig(), dataDir: dir });
+  const port = await server.listen(0);
+  try {
+    const registered = await post(port, '/register', VALID_ACCOUNT);
+    const firstCookie = readCookie(registered);
+    assert.ok(firstCookie);
+
+    const signedOut = await post(port, '/signout', {}, firstCookie);
+    assert.deepEqual(await signedOut.json(), { success: true });
+    assert.match(
+      (await (await get(port, '/validate', firstCookie)).json()).error,
+      /Not Logged In!/,
+    );
+
+    const wrong = await post(port, '/signin', { username: 'nina', password: 'wrong-pass' });
+    assert.match((await wrong.json()).error, /Incorrect username\/password/i);
+
+    const unknown = await post(port, '/signin', { username: 'nobody', password: 'secret1' });
+    assert.match((await unknown.json()).error, /Incorrect username\/password/i);
+
+    const signedIn = await post(port, '/signin', {
+      username: 'nina',
+      password: 'secret1',
+    });
+    const body = await signedIn.json();
+    assert.equal(body.user.username, 'nina');
+    assert.equal(body.user.avatar, 'Panda');
+    const secondCookie = readCookie(signedIn);
+    assert.ok(secondCookie);
+    assert.notEqual(secondCookie, firstCookie, 'signing in issues a fresh session id');
+
+    const validated = await get(port, '/validate', secondCookie);
+    assert.equal((await validated.json()).user.username, 'nina');
+
+    const me = await get(port, '/api/me', secondCookie);
+    assert.equal((await me.json()).user.name, 'Nina');
+
+    const ranking = await get(port, '/api/ranking');
+    const rows = (await ranking.json()).ranking;
+    assert.equal(rows[0].username, 'nina');
+    assert.equal(rows[0].avatar, 'Panda');
+  } finally {
+    await server.close();
+    cleanupDir(dir);
+  }
+});
+
+test('a signed-in session survives a server restart', async () => {
   const dir = makeDataDir();
   try {
-    const store = createUserStore({ file: path.join(dir, 'users.json') });
-    const first = await store.register({ username: 'ada', name: 'Ada', password: 'secret1' });
-    assert.equal(first.ok, true);
-    assert.equal(first.user.username, 'ada');
-    assert.equal(first.user.stats.matches, 0);
-    assert.equal('password' in first.user, false, 'the public user never carries the hash');
+    let server = createGameServer({ config: fastConfig(), dataDir: dir });
+    let port = await server.listen(0);
+    let cookie;
+    try {
+      const registered = await post(port, '/register', VALID_ACCOUNT);
+      assert.deepEqual(await registered.json(), { success: true });
+      cookie = readCookie(registered);
+      assert.ok(cookie);
+    } finally {
+      await server.close();
+    }
 
-    const duplicate = await store.register({ username: 'ada', name: 'Ada 2', password: 'secret2' });
-    assert.equal(duplicate.ok, false);
-    assert.match(duplicate.error, /already taken/i);
+    server = createGameServer({ config: fastConfig(), dataDir: dir });
+    port = await server.listen(0);
+    try {
+      const validated = await get(port, '/validate', cookie);
+      const body = await validated.json();
+      assert.equal(body.user.username, 'nina');
+      assert.equal(body.user.avatar, 'Panda');
+    } finally {
+      await server.close();
+    }
+  } finally {
+    cleanupDir(dir);
+  }
+});
 
-    assert.equal(await store.verify({ username: 'ada', password: 'wrong' }), null);
-    assert.equal(await store.verify({ username: 'nobody', password: 'secret1' }), null);
-    const signedIn = await store.verify({ username: 'ada', password: 'secret1' });
-    assert.equal(signedIn.name, 'Ada');
 
-    await store.register({ username: 'bob', name: 'Bob', password: 'secret2' });
+test('the user store records results and ranks accounts by the documented keys', () => {
+  const dir = makeDataDir();
+  try {
+    const file = path.join(dir, 'users.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        ada: { avatar: 'Panda', name: 'Ada', password: 'hash-a' },
+        bob: { avatar: 'Frog', name: 'Bob', password: 'hash-b' },
+      }),
+    );
+    const store = createUserStore({ file });
+
+    const ada = store.get('ada');
+    assert.equal(ada.name, 'Ada');
+    assert.equal(ada.avatar, 'Panda');
+    assert.equal('password' in ada, false);
+
     store.recordMatch('ada', {
       won: true,
       reason: 'breach',
@@ -144,26 +273,17 @@ test('the user store rejects duplicates, verifies sign-ins and ranks players', a
     const ranking = store.ranking(10);
     assert.equal(ranking.length, 2);
     assert.equal(ranking[0].username, 'bob');
-    assert.equal(ranking[0].rank, 1);
+    assert.equal(ranking[0].avatar, 'Frog');
     assert.equal(ranking[0].wins, 1);
-    assert.equal(ranking[0].matches, 1);
-    assert.equal(ranking[0].winRate, 1);
     assert.equal(ranking[0].bestBreachMs, 150_000);
-
-    const adaRow = ranking.find((entry) => entry.username === 'ada');
-    assert.equal(adaRow.rank, 2);
+    const adaRow = ranking.find((row) => row.username === 'ada');
+    assert.equal(adaRow.matches, 2);
     assert.equal(adaRow.wins, 1);
     assert.equal(adaRow.losses, 1);
-    assert.equal(adaRow.matches, 2);
-    assert.equal(adaRow.bestBreachMs, 123_000);
     assert.equal(adaRow.blocksMined, 40);
-    assert.equal(adaRow.skillsUsed, 3);
     assert.ok(Math.abs(adaRow.winRate - 0.5) < 1e-9);
-    assert.equal(ranking[1].username, 'ada');
 
-    const reopened = createUserStore({ file: path.join(dir, 'users.json') });
-    assert.equal(reopened.count(), 2);
-    assert.equal(reopened.ranking(1)[0].username, 'bob');
+    assert.equal(createUserStore({ file }).count(), 2);
   } finally {
     cleanupDir(dir);
   }
@@ -202,97 +322,6 @@ test('a corrupt sessions file is backed up instead of failing to start', () => {
 });
 
 
-test('register, validate, sign out and sign in over HTTP with a real session cookie', async () => {
-  const dir = makeDataDir();
-  const server = createGameServer({ config: fastConfig(), dataDir: dir });
-  const port = await server.listen(0);
-  try {
-    const badRegister = await post(port, '/register', { username: 'x', name: '', password: '1' });
-    assert.equal(badRegister.status, 400);
-    const badBody = await badRegister.json();
-    assert.equal(badBody.ok, false);
-    assert.ok(badBody.error);
-
-    const registered = await post(port, '/register', {
-      username: 'nina',
-      name: 'Nina',
-      password: 'secret1',
-    });
-    assert.equal(registered.status, 200);
-    const registerBody = await registered.json();
-    assert.equal(registerBody.ok, true);
-    assert.equal(registerBody.user.name, 'Nina');
-    const cookie = readCookie(registered);
-    assert.ok(cookie, 'registration signs the player in');
-
-    const validated = await get(port, '/validate', cookie);
-    assert.equal(validated.status, 200);
-    assert.equal((await validated.json()).user.username, 'nina');
-
-    assert.equal((await get(port, '/validate')).status, 401, 'no cookie, no session');
-
-    const signedOut = await post(port, '/signout', {}, cookie);
-    assert.equal((await signedOut.json()).ok, true);
-    assert.equal((await get(port, '/validate', cookie)).status, 401);
-
-    const wrong = await post(port, '/signin', { username: 'nina', password: 'nope' });
-    assert.equal(wrong.status, 401);
-    assert.match((await wrong.json()).error, /incorrect/i);
-
-    const signedIn = await post(port, '/signin', { username: 'nina', password: 'secret1' });
-    assert.equal(signedIn.status, 200);
-    const freshCookie = readCookie(signedIn);
-    assert.ok(freshCookie);
-    assert.notEqual(freshCookie, cookie, 'signing in issues a new session id');
-
-    const me = await get(port, '/api/me', freshCookie);
-    assert.equal(me.status, 200);
-    assert.equal((await me.json()).user.username, 'nina');
-
-    const ranking = await get(port, '/api/ranking', freshCookie);
-    const rankingBody = await ranking.json();
-    assert.equal(rankingBody.ok, true);
-    assert.equal(rankingBody.ranking[0].username, 'nina');
-    assert.equal(rankingBody.ranking[0].matches, 0);
-  } finally {
-    await server.close();
-    cleanupDir(dir);
-  }
-});
-
-test('a signed-in session survives a server restart', async () => {
-  const dir = makeDataDir();
-  try {
-    let server = createGameServer({ config: fastConfig(), dataDir: dir });
-    let port = await server.listen(0);
-    let cookie;
-    try {
-      const registered = await post(port, '/register', {
-        username: 'restart',
-        password: 'secret1',
-      });
-      assert.equal(registered.status, 200);
-      cookie = readCookie(registered);
-      assert.ok(cookie, 'registration signs the player in');
-    } finally {
-      await server.close();
-    }
-
-    server = createGameServer({ config: fastConfig(), dataDir: dir });
-    port = await server.listen(0);
-    try {
-      const validated = await get(port, '/validate', cookie);
-      assert.equal(validated.status, 200, 'the file-backed session survives a restart');
-      assert.equal((await validated.json()).user.username, 'restart');
-    } finally {
-      await server.close();
-    }
-  } finally {
-    cleanupDir(dir);
-  }
-});
-
-
 test('a signed-in player has their seat and stats recorded after a match', async () => {
   const dir = makeDataDir();
   const server = createGameServer({ config: fastConfig(), dataDir: dir });
@@ -301,38 +330,21 @@ test('a signed-in player has their seat and stats recorded after a match', async
   try {
     const registered = await post(port, '/register', {
       username: 'ivy',
+      avatar: 'Panda',
       name: 'Ivy',
       password: 'secret1',
     });
     const cookie = readCookie(registered);
     assert.ok(cookie);
 
-    const authed = createClient(`http://127.0.0.1:${port}`, {
-      autoConnect: false,
-      reconnection: false,
-      forceNew: true,
-      transports: ['websocket'],
-      extraHeaders: { Cookie: cookie },
-    });
+    const authed = await connectClient(port, cookie);
     sockets.push(authed);
-    const connected = waitFor(authed, 'connect');
-    authed.connect();
-    await connected;
-
-    const guest = createClient(`http://127.0.0.1:${port}`, {
-      autoConnect: false,
-      reconnection: false,
-      forceNew: true,
-      transports: ['websocket'],
-    });
+    const guest = await connectClient(port);
     sockets.push(guest);
-    const guestConnected = waitFor(guest, 'connect');
-    guest.connect();
-    await guestConnected;
 
     const created = await ackFor(authed, 'room:create', { name: 'ignored' });
     assert.equal(created.ok, true);
-    assert.equal(created.name, 'Ivy', 'the account call sign wins over the typed name');
+    assert.equal(created.name, 'Ivy', 'the account display name wins over the typed name');
 
     const joined = await ackFor(guest, 'room:join', { code: created.code, name: 'Guest' });
     assert.equal(joined.ok, true);
@@ -341,12 +353,13 @@ test('a signed-in player has their seat and stats recorded after a match', async
     assert.ok(['breach', 'timeout'].includes(over.reason));
 
     const ranking = await get(port, '/api/ranking', cookie);
-    const body = await ranking.json();
-    const row = body.ranking.find((entry) => entry.username === 'ivy');
+    const rows = (await ranking.json()).ranking;
+    const row = rows.find((entry) => entry.username === 'ivy');
     assert.ok(row, 'the signed-in player appears in the ranking');
     assert.equal(row.matches, 1);
     assert.equal(row.wins + row.losses + row.draws, 1);
-    assert.equal(body.ranking.length, 1, 'the guest seat is not recorded');
+    assert.equal(row.avatar, 'Panda');
+    assert.equal(rows.length, 1, 'the guest seat is not recorded');
   } finally {
     for (const socket of sockets) socket.disconnect();
     await server.close();
@@ -354,7 +367,7 @@ test('a signed-in player has their seat and stats recorded after a match', async
   }
 });
 
-test('one account cannot occupy both seats in the same room', async () => {
+test('one account cannot occupy both seats; explicit guest mode can', async () => {
   const dir = makeDataDir();
   const server = createGameServer({ config: fastConfig(), dataDir: dir });
   const port = await server.listen(0);
@@ -362,31 +375,20 @@ test('one account cannot occupy both seats in the same room', async () => {
   try {
     const registered = await post(port, '/register', {
       username: 'solo',
+      avatar: 'Owl',
+      name: 'Solo',
       password: 'secret1',
     });
     const cookie = readCookie(registered);
     assert.ok(cookie);
 
-    const connect = async (signedIn) => {
-      const client = createClient(`http://127.0.0.1:${port}`, {
-        autoConnect: false,
-        reconnection: false,
-        forceNew: true,
-        transports: ['websocket'],
-        ...(signedIn ? { extraHeaders: { Cookie: cookie } } : {}),
-      });
-      sockets.push(client);
-      const ready = waitFor(client, 'connect');
-      client.connect();
-      await ready;
-      return client;
-    };
+    const first = await connectClient(port, cookie);
+    const second = await connectClient(port, cookie);
+    sockets.push(first, second);
 
-    const first = await connect(true);
-    const second = await connect(true);
     const created = await ackFor(first, 'room:create', {});
     assert.equal(created.ok, true);
-    assert.equal(created.name, 'solo', 'the username doubles as the call sign');
+    assert.equal(created.name, 'Solo');
 
     const blocked = await ackFor(second, 'room:join', { code: created.code });
     assert.equal(blocked.ok, false);
