@@ -246,7 +246,28 @@
                   placeholder="miner_name"
                 />
               </label>
-              <p class="auth-hint">Your username is also the call sign shown in the mine.</p>
+              <p class="auth-hint">
+                Your username signs you in; the avatar and display name appear in the mine.
+              </p>
+              <!-- 沿用 Lab5 的注册字段：emoji 头像下拉 + 显示名
+                   （lab5 public/index.html:31-34，头像列表见 js/avatar.js） -->
+              <label class="field">
+                <span class="field-label">Avatar</span>
+                <select id="register-avatar" class="field-select">
+                  <option value="">Select your avatar</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">Display name · max 16 characters</span>
+                <input
+                  id="register-name"
+                  type="text"
+                  maxlength="16"
+                  autocomplete="nickname"
+                  spellcheck="false"
+                  placeholder="Miner name"
+                />
+              </label>
               <label class="field">
                 <span class="field-label">Password · min 6 characters</span>
                 <input
