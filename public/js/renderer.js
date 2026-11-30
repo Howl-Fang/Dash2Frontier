@@ -10,18 +10,18 @@ import {
 const FONT_MONO = '"SFMono-Regular", "Cascadia Mono", "Roboto Mono", Menlo, monospace';
 const TEAM = [
   {
-    main: '#4be0d0',
-    bright: '#a5fff5',
-    dark: '#155a56',
-    soft: 'rgba(75, 224, 208, 0.22)',
-    rgb: '75, 224, 208',
+    main: '#5cdab4',
+    bright: '#92f0d9',
+    dark: '#244d57',
+    soft: 'rgba(92, 218, 180, 0.22)',
+    rgb: '92, 218, 180',
   },
   {
-    main: '#ff8a4c',
-    bright: '#ffc19d',
-    dark: '#6e3219',
-    soft: 'rgba(255, 138, 76, 0.22)',
-    rgb: '255, 138, 76',
+    main: '#f37553',
+    bright: '#ffb543',
+    dark: '#5c3024',
+    soft: 'rgba(243, 117, 83, 0.22)',
+    rgb: '243, 117, 83',
   },
 ];
 
@@ -33,13 +33,13 @@ const FACING_VECTOR = {
 };
 
 const TEXT_TONES = {
-  info: '#e8e4da',
-  buff: '#ffe08a',
-  debuff: '#ff9a8f',
-  tradeoff: '#c3b0ff',
-  cyan: '#8ef0e4',
-  danger: '#ff6f66',
-  gold: '#ffd76a',
+  info: '#dff9f3',
+  buff: '#f5fe73',
+  debuff: '#f37553',
+  tradeoff: '#ea88e8',
+  cyan: '#92f0d9',
+  danger: '#d64228',
+  gold: '#ffb543',
 };
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -266,7 +266,7 @@ export class GameRenderer {
     const ctx = this.mapCtx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.mapW, this.mapH);
-    ctx.fillStyle = '#080a0f';
+    ctx.fillStyle = '#1c2232';
     ctx.fillRect(0, 0, this.mapW, this.mapH);
 
     const tile = this.tile;
@@ -291,13 +291,13 @@ export class GameRenderer {
   drawTunnelTile(ctx, x, y, col, row) {
     const tile = this.tile;
     const tone = hash2(col, row, this.seed + 11);
-    ctx.fillStyle = tone > 0.55 ? '#0a0c12' : '#090b10';
+    ctx.fillStyle = tone > 0.55 ? '#1c2232' : '#1c2232';
     ctx.fillRect(x, y, tile, tile);
 
     if (tile >= 12) {
       const fleck = hash2(col, row, this.seed + 23);
       if (fleck > 0.45) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+        ctx.fillStyle = 'rgba(223, 249, 243, 0.045)';
         const fx = x + 2 + fleck * (tile - 5);
         const fy = y + 2 + hash2(col, row, this.seed + 29) * (tile - 5);
         ctx.fillRect(fx, fy, 1, 1);
@@ -354,7 +354,7 @@ export class GameRenderer {
     ctx.fillStyle = def.color;
     ctx.fillRect(bx, by, bw, bh);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
+    ctx.fillStyle = 'rgba(223, 249, 243, 0.13)';
     ctx.fillRect(bx, by, bw, Math.max(1, Math.round(tile * 0.06)));
     ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
     ctx.fillRect(bx, by + bh - Math.max(1, Math.round(tile * 0.08)), bw, Math.max(1, Math.round(tile * 0.08)));
@@ -376,7 +376,7 @@ export class GameRenderer {
       ctx.lineWidth = 1;
       ctx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
       if (tile >= 7) {
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#dff9f3';
         ctx.font = `900 ${Math.max(7, Math.round(tile * 0.72))}px ${FONT_MONO}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -398,7 +398,7 @@ export class GameRenderer {
         const band2Y = by + Math.round(bh * (0.7 + variant * 0.1));
         ctx.fillRect(bx + 1, band2Y, bw - 2, 1);
       } else if (block === BLOCK.GRANITE) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.fillStyle = 'rgba(223, 249, 243, 0.12)';
         for (let i = 0; i < 4; i += 1) {
           const px = bx + 2 + hash2(col + i, row, this.seed + 41) * (bw - 5);
           const py = by + 2 + hash2(col, row + i, this.seed + 43) * (bh - 5);
@@ -414,7 +414,7 @@ export class GameRenderer {
         ctx.fillStyle = 'rgba(172, 135, 255, 0.16)';
         ctx.fillRect(bx + bw * 0.58, by + bh * 0.14, Math.max(1, bw * 0.18), Math.max(1, bh * 0.07));
         ctx.fillRect(bx + bw * 0.2, by + bh * 0.62, Math.max(1, bw * 0.1), Math.max(1, bh * 0.05));
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
+        ctx.strokeStyle = 'rgba(223, 249, 243, 0.11)';
         ctx.beginPath();
         ctx.moveTo(bx + bw * 0.3, by + bh * 0.85);
         ctx.lineTo(bx + bw * 0.72, by + bh * 0.25);
@@ -454,7 +454,7 @@ export class GameRenderer {
           ctx.stroke();
         }
         ctx.restore();
-        ctx.strokeStyle = '#ffb02e';
+        ctx.strokeStyle = '#ffb543';
         ctx.lineWidth = Math.max(1, tile * 0.07);
         ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
       } else if (block === BLOCK.SOIL) {
@@ -469,7 +469,7 @@ export class GameRenderer {
 
     // Tiny highlight keeps tile readable at small sizes
     if (tile >= 9) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.055)';
+      ctx.fillStyle = 'rgba(223, 249, 243, 0.055)';
       ctx.fillRect(bx + 1, by + 1, Math.round(bw * 0.28), 1);
     }
   }
@@ -508,14 +508,14 @@ export class GameRenderer {
 
     if (event.skill === 'build') {
       for (const cell of event.cells || []) {
-        this.addRing(cell.col + 0.5, cell.row + 0.5, tile * 0.3, tile * 1.15, '#ffb640', 0.55);
-        this.addSparks(cell.col + 0.5, cell.row + 0.5, '#ffd472', 8, 1.8);
+        this.addRing(cell.col + 0.5, cell.row + 0.5, tile * 0.3, tile * 1.15, '#ffb543', 0.55);
+        this.addSparks(cell.col + 0.5, cell.row + 0.5, '#f5fe73', 8, 1.8);
       }
       this.addShake(2.2);
     } else if (event.skill === 'blast') {
       for (const cell of event.cells || []) {
-        this.addRing(cell.col + 0.5, cell.row + 0.5, tile * 0.2, tile * 1.4, '#ffcf7a', 0.48);
-        this.addSparks(cell.col + 0.5, cell.row + 0.5, '#ffb15c', 11, 3.1);
+        this.addRing(cell.col + 0.5, cell.row + 0.5, tile * 0.2, tile * 1.4, '#f6e1b8', 0.48);
+        this.addSparks(cell.col + 0.5, cell.row + 0.5, '#ffb543', 11, 3.1);
       }
       this.addShake(5.5);
     } else if (event.skill === 'overdrive') {
@@ -527,12 +527,12 @@ export class GameRenderer {
     } else if (event.skill === 'cryo') {
       if (event.frostbite) {
         for (const cell of event.cells || []) {
-          this.addRing(cell.col + 0.5, cell.row + 0.5, tile * 0.15, tile * 0.55, '#c9f3ff', 0.45);
-          this.addSparks(cell.col + 0.5, cell.row + 0.5, '#d8f8ff', 4, 2.2);
+          this.addRing(cell.col + 0.5, cell.row + 0.5, tile * 0.15, tile * 0.55, '#92f0d9', 0.45);
+          this.addSparks(cell.col + 0.5, cell.row + 0.5, '#92f0d9', 4, 2.2);
         }
         this.addShake(4.5);
       } else if (event.target) {
-        this.addRing(event.target.x, event.target.y, tile * 0.2, tile * (event.radius || 2), '#9eefff', 0.55);
+        this.addRing(event.target.x, event.target.y, tile * 0.2, tile * (event.radius || 2), '#92f0d9', 0.55);
         this.addSnow(event.target.x, event.target.y, 10);
       }
       this.addShake(1);
@@ -542,8 +542,8 @@ export class GameRenderer {
   addCryoBurst(event) {
     if (!event) return;
     const radius = Math.max(1, event.radius || 2);
-    this.addRing(event.x, event.y, this.tile * 0.2, this.tile * radius, '#b9f4ff', 0.7);
-    this.addRing(event.x, event.y, this.tile * 0.15, this.tile * radius * 0.55, '#ffffff', 0.4);
+    this.addRing(event.x, event.y, this.tile * 0.2, this.tile * radius, '#92f0d9', 0.7);
+    this.addRing(event.x, event.y, this.tile * 0.15, this.tile * radius * 0.55, '#dff9f3', 0.4);
     this.addSnow(event.x, event.y, event.hit ? 28 : 16);
     this.addShake(event.hit ? 3.2 : 1.6);
   }
@@ -551,11 +551,11 @@ export class GameRenderer {
   addLuckyBurst(event) {
     if (!event) return;
     const good = event.good !== false;
-    const color = good ? '#ffe08a' : '#ff7a6a';
+    const color = good ? '#f5fe73' : '#f37553';
     const x = event.col + 0.5;
     const y = event.row + 0.5;
     this.addRing(x, y, this.tile * 0.2, this.tile * (good ? 2.4 : 1.5), color, 0.6);
-    this.addRing(x, y, this.tile * 0.15, this.tile * 0.9, '#ffffff', 0.35);
+    this.addRing(x, y, this.tile * 0.15, this.tile * 0.9, '#dff9f3', 0.35);
     this.addSparks(x, y, color, good ? 18 : 12, good ? 3.2 : 2.2);
     this.addShake(good ? 2.4 : 3.4);
   }
@@ -579,7 +579,7 @@ export class GameRenderer {
     const sourceY = Number.isFinite(event.y) ? event.y : event.row + 0.5;
     const x = sourceX - dir.x * 0.35;
     const y = sourceY - dir.y * 0.35;
-    this.addSparks(x, y, event.player === this.you ? '#ffb48d' : 'rgba(210,210,220,0.8)', 3, 1.3);
+    this.addSparks(x, y, event.player === this.you ? '#ffb543' : 'rgba(210,210,220,0.8)', 3, 1.3);
   }
 
   addStep(event) {
@@ -636,7 +636,7 @@ export class GameRenderer {
         life: 0,
         maxLife: rand(0.55, 1.1),
         size: rand(0.025, 0.06),
-        color: Math.random() > 0.4 ? '#b9f4ff' : '#65d6e7',
+        color: Math.random() > 0.4 ? '#92f0d9' : '#5cdab4',
         glow: true,
         spin: rand(-3, 3),
         angle: rand(0, Math.PI * 2),
@@ -681,7 +681,7 @@ export class GameRenderer {
         life: 0,
         maxLife: rand(0.35, 0.65),
         size: rand(0.03, 0.08),
-        color: '#ffc75a',
+        color: '#ffb543',
         glow: true,
         spin: rand(-7, 7),
         angle: rand(0, Math.PI * 2),
@@ -920,7 +920,7 @@ export class GameRenderer {
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
     ctx.shadowBlur = 28;
-    ctx.fillStyle = '#080a0f';
+    ctx.fillStyle = '#1c2232';
     ctx.fillRect(this.offsetX, this.offsetY, this.mapW, this.mapH);
     ctx.restore();
 
@@ -952,8 +952,8 @@ export class GameRenderer {
       centerY,
       Math.max(this.mapH * 1.4, 160),
     );
-    leftGlow.addColorStop(0, 'rgba(75, 224, 208, 0.1)');
-    leftGlow.addColorStop(1, 'rgba(75, 224, 208, 0)');
+    leftGlow.addColorStop(0, 'rgba(92, 218, 180, 0.1)');
+    leftGlow.addColorStop(1, 'rgba(92, 218, 180, 0)');
     ctx.fillStyle = leftGlow;
     ctx.fillRect(0, 0, this.stageW, this.stageH);
 
@@ -965,14 +965,14 @@ export class GameRenderer {
       centerY,
       Math.max(this.mapH * 1.4, 160),
     );
-    rightGlow.addColorStop(0, 'rgba(255, 138, 76, 0.09)');
-    rightGlow.addColorStop(1, 'rgba(255, 138, 76, 0)');
+    rightGlow.addColorStop(0, 'rgba(243, 117, 83, 0.09)');
+    rightGlow.addColorStop(1, 'rgba(243, 117, 83, 0)');
     ctx.fillStyle = rightGlow;
     ctx.fillRect(0, 0, this.stageW, this.stageH);
 
     ctx.save();
     ctx.globalAlpha = 0.2;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillStyle = 'rgba(223, 249, 243, 0.35)';
     const count = this.reducedMotion ? 8 : 22;
     for (let i = 0; i < count; i += 1) {
       const x = hash2(i, 1, 9) * this.stageW;
@@ -1107,7 +1107,7 @@ export class GameRenderer {
 
         const scanY = y + ((this.time * 28 + index * 37 + low * 11) % (h + 20)) - 10;
         if (scanY >= y && scanY <= y + h) {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.fillStyle = 'rgba(223, 249, 243, 0.08)';
           ctx.fillRect(x, scanY, w, 2);
         }
 
@@ -1150,7 +1150,7 @@ export class GameRenderer {
           ctx.restore();
 
           ctx.save();
-          ctx.strokeStyle = 'rgba(255, 98, 89, 0.85)';
+          ctx.strokeStyle = 'rgba(214, 66, 40, 0.85)';
           ctx.lineWidth = Math.max(1, tile * 0.08);
           ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
           ctx.translate(x + w / 2, y + h / 2);
@@ -1162,7 +1162,7 @@ export class GameRenderer {
           const textW = ctx.measureText(countdown).width + tile * 0.5;
           ctx.fillStyle = 'rgba(20, 3, 5, 0.82)';
           ctx.fillRect(-textW / 2, -tile * 0.42, textW, tile * 0.84);
-          ctx.fillStyle = '#ffb3ad';
+          ctx.fillStyle = '#f37553';
           ctx.fillText(countdown, 0, 0);
           ctx.restore();
         }
@@ -1205,7 +1205,7 @@ export class GameRenderer {
         ctx.font = `600 ${Math.max(5, Math.min(7, tile * 0.26))}px ${FONT_MONO}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = 'rgba(141, 147, 163, 0.42)';
+        ctx.fillStyle = 'rgba(140, 159, 179, 0.42)';
         ctx.fillText('SEALED', 0, 0);
         ctx.restore();
         ctx.save();
@@ -1214,7 +1214,7 @@ export class GameRenderer {
         ctx.font = `600 ${Math.max(5, Math.min(7, tile * 0.26))}px ${FONT_MONO}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = 'rgba(141, 147, 163, 0.42)';
+        ctx.fillStyle = 'rgba(140, 159, 179, 0.42)';
         ctx.fillText('SEALED', 0, 0);
         ctx.restore();
       }
@@ -1235,7 +1235,7 @@ export class GameRenderer {
       const pulse = 0.5 + 0.5 * Math.sin(this.time * 26);
 
       ctx.save();
-      ctx.fillStyle = `rgba(130, 235, 255, ${0.05 + remaining * 0.08})`;
+      ctx.fillStyle = `rgba(146, 240, 217, ${0.05 + remaining * 0.08})`;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
@@ -1277,11 +1277,11 @@ export class GameRenderer {
 
     ctx.save();
     // Range bubble centred on miner skill aimed around
-    ctx.fillStyle = 'rgba(245, 196, 81, 0.045)';
+    ctx.fillStyle = 'rgba(255, 181, 67, 0.045)';
     ctx.beginPath();
     ctx.arc(originX, originY, range * tile, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(245, 196, 81, 0.42)';
+    ctx.strokeStyle = 'rgba(255, 181, 67, 0.42)';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 5]);
     ctx.lineDashOffset = -this.time * 18;
@@ -1297,7 +1297,7 @@ export class GameRenderer {
         for (const cell of targeting.legalCells) {
           const x = this.offsetX + cell.col * tile;
           const y = this.offsetY + cell.row * tile;
-          ctx.fillStyle = 'rgba(245, 196, 81, 0.16)';
+          ctx.fillStyle = 'rgba(255, 181, 67, 0.16)';
           ctx.fillRect(x + tile * 0.32, y + tile * 0.32, tile * 0.36, tile * 0.36);
         }
       }
@@ -1329,12 +1329,12 @@ export class GameRenderer {
           const x = this.offsetX + col * tile;
           const y = this.offsetY + row * tile;
           ctx.fillStyle = targeting.valid
-            ? 'rgba(255, 138, 76, 0.22)'
-            : 'rgba(255, 98, 89, 0.12)';
+            ? 'rgba(243, 117, 83, 0.22)'
+            : 'rgba(214, 66, 40, 0.12)';
           ctx.fillRect(x + 1, y + 1, tile - 2, tile - 2);
           ctx.strokeStyle = targeting.valid
-            ? 'rgba(255, 183, 120, 0.75)'
-            : 'rgba(255, 98, 89, 0.5)';
+            ? 'rgba(255, 181, 67, 0.75)'
+            : 'rgba(214, 66, 40, 0.5)';
           ctx.lineWidth = 1;
           ctx.strokeRect(x + 1.5, y + 1.5, tile - 3, tile - 3);
         }
@@ -1344,14 +1344,14 @@ export class GameRenderer {
       const cx = this.offsetX + (targeting.hover.col + 0.5) * tile;
       const cy = this.offsetY + (targeting.hover.row + 0.5) * tile;
       ctx.fillStyle = targeting.valid
-        ? 'rgba(130, 235, 255, 0.14)'
-        : 'rgba(255, 98, 89, 0.1)';
+        ? 'rgba(146, 240, 217, 0.14)'
+        : 'rgba(214, 66, 40, 0.1)';
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = targeting.valid
         ? 'rgba(185, 244, 255, 0.85)'
-        : 'rgba(255, 98, 89, 0.55)';
+        : 'rgba(214, 66, 40, 0.55)';
       ctx.lineWidth = 1.4;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -1363,7 +1363,7 @@ export class GameRenderer {
     if (targeting.hover) {
       const x = this.offsetX + targeting.hover.col * tile;
       const y = this.offsetY + targeting.hover.row * tile;
-      const color = targeting.valid ? 'rgba(245, 196, 81, 0.95)' : 'rgba(255, 98, 89, 0.9)';
+      const color = targeting.valid ? 'rgba(255, 181, 67, 0.95)' : 'rgba(214, 66, 40, 0.9)';
       const corner = Math.max(3, tile * 0.3);
       ctx.strokeStyle = color;
       ctx.lineWidth = Math.max(1, tile * 0.06);
@@ -1398,9 +1398,9 @@ export class GameRenderer {
   #drawGhostBarricade(ctx, x, y, valid) {
     const tile = this.tile;
     ctx.save();
-    ctx.fillStyle = valid ? 'rgba(255, 193, 74, 0.36)' : 'rgba(255, 98, 89, 0.22)';
+    ctx.fillStyle = valid ? 'rgba(255, 181, 67, 0.36)' : 'rgba(214, 66, 40, 0.22)';
     ctx.fillRect(x + 1, y + 1, tile - 2, tile - 2);
-    ctx.strokeStyle = valid ? 'rgba(255, 215, 106, 0.9)' : 'rgba(255, 98, 89, 0.7)';
+    ctx.strokeStyle = valid ? 'rgba(245, 254, 115, 0.9)' : 'rgba(214, 66, 40, 0.7)';
     ctx.lineWidth = 1.2;
     ctx.strokeRect(x + 1.5, y + 1.5, tile - 3, tile - 3);
     ctx.beginPath();
@@ -1416,7 +1416,7 @@ export class GameRenderer {
     if (!this.cells || this.barricadeCells.size === 0) return;
     const pulse = 0.4 + 0.3 * Math.sin(this.time * 5);
     ctx.save();
-    ctx.strokeStyle = `rgba(255, 176, 46, ${pulse})`;
+    ctx.strokeStyle = `rgba(255, 181, 67, ${pulse})`;
     ctx.lineWidth = Math.max(1, this.tile * 0.08);
     for (const index of this.barricadeCells) {
       const col = index % this.cols;
@@ -1463,7 +1463,7 @@ export class GameRenderer {
       if (progress <= startAt) continue;
       const [sx, sy, mx, my, ex, ey] = cracks[i];
       const spread = clamp((progress - startAt) / (1 - startAt), 0, 1);
-      ctx.strokeStyle = `rgba(5, 5, 8, ${0.45 + spread * 0.32})`;
+      ctx.strokeStyle = `rgba(28, 34, 50, ${0.45 + spread * 0.32})`;
       ctx.beginPath();
       ctx.moveTo(x + sx * tile, y + sy * tile);
       ctx.lineTo(
@@ -1478,7 +1478,7 @@ export class GameRenderer {
     }
 
     if (progress > 0.55) {
-      ctx.strokeStyle = `rgba(255, 255, 255, ${(progress - 0.55) * 0.36})`;
+      ctx.strokeStyle = `rgba(223, 249, 243, ${(progress - 0.55) * 0.36})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x + tile * 0.18, y + tile * 0.3);
@@ -1494,7 +1494,7 @@ export class GameRenderer {
     ctx.fillRect(bx, by, barW, barH);
     ctx.fillStyle = player.index === this.you ? team.bright : team.main;
     ctx.fillRect(bx, by, barW * clamp(progress, 0, 1), barH);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.strokeStyle = 'rgba(223, 249, 243, 0.2)';
     ctx.lineWidth = 0.6;
     ctx.strokeRect(bx - 0.5, by - 0.5, barW + 1, barH + 1);
     ctx.restore();
@@ -1535,7 +1535,7 @@ export class GameRenderer {
     const drawLine = (text, y, color, alpha) => {
       const width = ctx.measureText(text).width + padX * 2;
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = 'rgba(7, 9, 13, 0.88)';
+      ctx.fillStyle = 'rgba(28, 34, 50, 0.88)';
       const left = baseX - width / 2;
       const top = y - lineHeight / 2;
       if (typeof ctx.roundRect === 'function') {
@@ -1634,8 +1634,8 @@ export class GameRenderer {
 
     if (slow) {
       const aura = ctx.createRadialGradient(x, y, 0, x, y, tile * 0.9);
-      aura.addColorStop(0, 'rgba(130, 235, 255, 0.2)');
-      aura.addColorStop(1, 'rgba(130, 235, 255, 0)');
+      aura.addColorStop(0, 'rgba(146, 240, 217, 0.2)');
+      aura.addColorStop(1, 'rgba(146, 240, 217, 0)');
       ctx.fillStyle = aura;
       ctx.fillRect(x - tile, y - tile, tile * 2, tile * 2);
       ctx.strokeStyle = 'rgba(150, 238, 255, 0.35)';
@@ -1645,7 +1645,7 @@ export class GameRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
     } else if (boosted) {
-      ctx.strokeStyle = 'rgba(245, 196, 81, 0.4)';
+      ctx.strokeStyle = 'rgba(255, 181, 67, 0.4)';
       ctx.lineWidth = Math.max(1, tile * 0.045);
       for (let i = 0; i < 3; i += 1) {
         const start = this.time * 5 + i * 2.1;
@@ -1699,7 +1699,7 @@ export class GameRenderer {
     }
 
     if (player.cheat) {
-      ctx.strokeStyle = 'rgba(255, 215, 106, 0.6)';
+      ctx.strokeStyle = 'rgba(245, 254, 115, 0.6)';
       ctx.lineWidth = Math.max(1, tile * 0.05);
       const spin = this.time * 4;
       for (let i = 0; i < 3; i += 1) {
@@ -1710,7 +1710,7 @@ export class GameRenderer {
     }
 
     if (isYou) {
-      ctx.strokeStyle = 'rgba(245, 196, 81, 0.58)';
+      ctx.strokeStyle = 'rgba(255, 181, 67, 0.58)';
       ctx.lineWidth = 1;
       ctx.setLineDash([2, 4]);
       ctx.lineDashOffset = -this.time * 14;
@@ -1726,7 +1726,7 @@ export class GameRenderer {
     ctx.fill();
 
     const legSwing = digging ? 0 : Math.sin(this.time * 13 + index) * tile * 0.09;
-    ctx.fillStyle = '#171b24';
+    ctx.fillStyle = '#1c2232';
     ctx.fillRect(x - tile * 0.2, y + tile * 0.12, tile * 0.14, tile * 0.24 + legSwing);
     ctx.fillRect(x + tile * 0.06, y + tile * 0.12, tile * 0.14, tile * 0.24 - legSwing);
 
@@ -1735,12 +1735,12 @@ export class GameRenderer {
     ctx.fillRect(x - tile * 0.3, y - tile * 0.18 + bob, tile * 0.6, tile * 0.5);
     ctx.fillStyle = team.main;
     ctx.fillRect(x - tile * 0.24, y - tile * 0.12 + bob, tile * 0.48, tile * 0.11);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.fillStyle = 'rgba(223, 249, 243, 0.18)';
     ctx.fillRect(x - tile * 0.28, y - tile * 0.17 + bob, tile * 0.56, Math.max(1, tile * 0.04));
 
     // Head and helmet
     const headY = y - tile * 0.35 + bob;
-    ctx.fillStyle = '#c7906f';
+    ctx.fillStyle = '#bd7a53';
     ctx.beginPath();
     ctx.arc(x, headY, tile * 0.2, 0, Math.PI * 2);
     ctx.fill();
@@ -1754,8 +1754,8 @@ export class GameRenderer {
     const facing = FACING_VECTOR[player.facing] || { x: 1, y: 0 };
     const lampX = x + facing.x * tile * 0.16;
     const lampY = headY - tile * 0.02 + facing.y * tile * 0.06;
-    ctx.fillStyle = '#fff4bd';
-    ctx.shadowColor = '#ffe9a0';
+    ctx.fillStyle = '#f6e1b8';
+    ctx.shadowColor = '#ffb543';
     ctx.shadowBlur = tile * 0.28;
     ctx.beginPath();
     ctx.arc(lampX, lampY, Math.max(1, tile * 0.045), 0, Math.PI * 2);
@@ -1772,7 +1772,7 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(x + facing.x * tile * 0.12, y - tile * 0.04 + bob);
     ctx.rotate(angle);
-    ctx.strokeStyle = '#b6905f';
+    ctx.strokeStyle = '#bd7a53';
     ctx.lineWidth = Math.max(1.2, tile * 0.055);
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -1782,7 +1782,7 @@ export class GameRenderer {
 
     ctx.translate(0, -handleLength);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = '#b9c2cb';
+    ctx.fillStyle = '#b0bdd8';
     ctx.beginPath();
     ctx.moveTo(-tile * 0.17, -tile * 0.05);
     ctx.lineTo(tile * 0.17, -tile * 0.05);
@@ -1790,7 +1790,7 @@ export class GameRenderer {
     ctx.lineTo(-tile * 0.12, tile * 0.05);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillStyle = 'rgba(223, 249, 243, 0.35)';
     ctx.fillRect(-tile * 0.12, -tile * 0.045, tile * 0.24, Math.max(1, tile * 0.025));
     ctx.restore();
 
@@ -1819,12 +1819,12 @@ export class GameRenderer {
     const labelH = fontSize + 6;
     const labelX = x - labelW / 2;
     const labelY = y - tile * 0.86 - labelH;
-    ctx.fillStyle = 'rgba(7, 9, 13, 0.88)';
+    ctx.fillStyle = 'rgba(28, 34, 50, 0.88)';
     ctx.fillRect(labelX, labelY, labelW, labelH);
-    ctx.strokeStyle = offline ? 'rgba(255, 98, 89, 0.5)' : team.main;
+    ctx.strokeStyle = offline ? 'rgba(214, 66, 40, 0.5)' : team.main;
     ctx.lineWidth = 0.8;
     ctx.strokeRect(labelX + 0.5, labelY + 0.5, labelW - 1, labelH - 1);
-    ctx.fillStyle = offline ? '#ffaaa1' : isYou ? '#ffe29a' : '#e8e4da';
+    ctx.fillStyle = offline ? '#f37553' : isYou ? '#ffb543' : '#dff9f3';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, x, labelY + labelH / 2 + 0.5);
@@ -1873,10 +1873,10 @@ export class GameRenderer {
     ctx.save();
     ctx.font = `700 ${fontSize}px ${FONT_MONO}`;
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(75, 224, 208, 0.75)';
+    ctx.fillStyle = 'rgba(92, 218, 180, 0.75)';
     ctx.textAlign = 'left';
     ctx.fillText(this.you === 1 ? 'P1 BASE · TARGET GATES' : 'P1 BASE', this.offsetX, y);
-    ctx.fillStyle = 'rgba(255, 138, 76, 0.75)';
+    ctx.fillStyle = 'rgba(243, 117, 83, 0.75)';
     ctx.textAlign = 'right';
     ctx.fillText(
       this.you === 0 ? 'P2 BASE · TARGET GATES' : 'P2 BASE',
@@ -1884,7 +1884,7 @@ export class GameRenderer {
       y,
     );
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(141, 147, 163, 0.52)';
+    ctx.fillStyle = 'rgba(140, 159, 179, 0.52)';
     ctx.font = `600 ${Math.max(6, fontSize - 1)}px ${FONT_MONO}`;
     ctx.fillText('BREACH AN UPPER OR LOWER GATE', this.offsetX + this.mapW / 2, y);
     ctx.restore();
